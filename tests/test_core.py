@@ -1,0 +1,65 @@
+import numpy as np
+import torch
+
+from glassbox_roar.model import GlassBox, exact_attribution
+from glassbox_roar.normalize import fit_normalizer
+from glassbox_roar.selection import display_mask, keep_selected
+
+N_UNITS, N_REGIONAL = 6, 3
+
+
+def test_masked_units_equal_baseline_zero():
+    rng = np.random.default_rng(0)
+    raw = rng.normal(size=(50, 2 * N_UNITS)).astype(np.float32)
+    norm = fit_normalizer(raw, np.arange(50), np.ones(50, bool), N_UNITS)
+    assert np.all(norm.base[:N_UNITS] == 0)
+    np.testing.assert_allclose(norm.base[N_UNITS:], raw[:, N_UNITS:].mean(0), rtol=1e-5)
+    mask = np.zeros((50, N_UNITS), bool); mask[:, 0] = True
+    x = keep_selected(norm(raw), mask)
+    assert np.all(x[:, 1:N_UNITS] == 0) and np.all(x[:, N_UNITS + 1:] == 0)
+    assert np.allclose(x[:, 0], raw[:, 0] / norm.scale[0])
+
+
+def test_display_rule_thresholds_and_rounding():
+    raw = np.zeros((1, 2 * N_UNITS), np.float32)
+    raw[0, :N_UNITS] = [0.25, -0.19996, 0.1, 0.1, -0.09996, 0.05]
+    mask = display_mask(raw, N_UNITS, N_REGIONAL, top_k=2, regional_threshold=0.2, site_threshold=0.1)
+    assert mask[0].tolist() == [True, True, False, True, True, False]
+
+
+def test_glass_box_is_bias_free_and_exact():
+    torch.manual_seed(0)
+    model = GlassBox(8, hidden_size=16, n_layers=3, dropout=0.2)
+    assert all(not isinstance(m, torch.nn.Linear) or m.bias is None for m in model.modules())
+    contributions, logits = exact_attribution(model, torch.randn(32, 8))
+    torch.testing.assert_close(contributions.sum(1), logits, atol=1e-4, rtol=1e-4)
+
+
+def test_ranked_mask_respects_per_view_counts():
+    from glassbox_roar.selection import ranked_mask
+    scores = np.array([[0.1, -0.9, 0.5, 0.2, -0.3, 0.0]])
+    mask = ranked_mask(scores, np.array([[2, 1]]), N_REGIONAL)
+    assert mask[0].tolist() == [False, True, True, False, True, False]
+    assert not ranked_mask(scores, np.array([[0, 0]]), N_REGIONAL).any()
+
+
+def test_head_bias_decomposition_is_exact():
+    torch.manual_seed(0)
+    model = GlassBox(8, hidden_size=16, n_layers=3, dropout=0.2, head_bias=True)
+    with torch.no_grad():
+        model.head.bias.fill_(-1.5)
+    contributions, logits = exact_attribution(model, torch.randn(32, 8))
+    torch.testing.assert_close(contributions.sum(1) - 1.5, logits, atol=1e-4, rtol=1e-4)
+
+
+def test_swap_values_keeps_selection_and_per_unit_values():
+    from glassbox_roar.cli import swap_values
+    rng = np.random.default_rng(0)
+    raw = rng.normal(size=(40, 2 * N_UNITS)).astype(np.float32)
+    mask = rng.random((40, N_UNITS)) < 0.5
+    out = swap_values(raw, mask, N_UNITS, rng)
+    for u in range(N_UNITS):
+        sel = mask[:, u]
+        assert np.array_equal(out[~sel, u], raw[~sel, u])
+        assert sorted(out[sel, u]) == sorted(raw[sel, u])
+        assert sorted(zip(out[sel, u], out[sel, u + N_UNITS])) == sorted(zip(raw[sel, u], raw[sel, u + N_UNITS]))

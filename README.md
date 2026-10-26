@@ -1,1 +1,57 @@
-# evee-faithfulness
+# glassbox-roar
+
+Minimal, self-contained reproduction of the keep-and-retrain (ROAR) results in
+*Improving the faithfulness of EVEE feature interpretations for ClinVar pathogenicity prediction*.
+
+- **Glass box**: a bias-free residual MLP (768 wide, 1 input projection + 4 normalized residual
+  blocks, PReLU, detached layer norm, dropout 0.2), formerly "V209". Its logit equals
+  `sum(grad * x)` exactly.
+- **Centred inputs**: `x = (raw - base) / scale`. `base` is a delta of 0 with each reference value at its
+  training-fold missense mean (the ROAR masking baseline). `scale` is the training-row standard deviation.
+  A masked head is therefore exactly zero, and exact attributions are measured from the baseline variant.
+- **Intercept** (`model.intercept`): the trunk is bias-free; `head` (default) adds a bias to the output
+  layer only, so `logit = sum(grad * x) + b` exactly and the baseline variant (every head masked)
+  predicts exactly `b`. `input` instead appends a constant 1 that is never masked (a first-layer bias,
+  `configs/first_layer_bias.yaml`); `none` is fully bias-free. Some intercept is required: without one a
+  sparse student's centred input is almost all zeros and its logit is pinned near 0 (fold 1 display
+  student: R² 0.424 with none, 0.593 with `input`, 0.596 with `head`).
+- **Inputs**: 184 head-view units (92 regional + 92 site heads). Each unit owns two columns, its delta
+  (`u`) and its reference value (`u + 184`), so the model sees 368 inputs (369 with the intercept input).
+- **Target**: EVEE's released pathogenicity probability. The loss is soft BCE, with early stopping on
+  validation-missense MSE and a post-hoc temperature folded into the head.
+- **Arms**:
+  - `full`: all units.
+  - `evee`: EVEE's display rule, which keeps the top 10 regional heads with |delta| ≥ 0.2 plus the top 10
+    site heads with |delta| ≥ 0.1 (about 6.5 heads per missense variant). A student is retrained from
+    scratch with every other unit set to the baseline.
+
+## Data
+Paths are set in `configs/default.yaml` relative to `data_root`. The data root can be overridden with
+`--data-root` or `$GLASSBOX_ROAR_DATA`.
+
+| key | file | contents |
+|---|---|---|
+| `cohort` | `cohort.parquet` | `gene_group`, `consequence_class`, `label_binary`, `outer_fold` (5 gene-disjoint folds), `inner_bucket` (0–99 per-gene hash; < 15 = validation) |
+| `features` | `regional_site_ref_deltas.npy` | float32 (4,247,870 × 368) |
+| `target` | `evee_probability.npy` | EVEE probability per row |
+
+## Usage
+```
+uv venv && uv pip install -e '.[test]'
+glassbox-roar train    --config configs/default.yaml --fold 1 --arm full --out runs/centered
+glassbox-roar train    --config configs/default.yaml --fold 1 --arm evee --out runs/centered
+glassbox-roar evaluate --config configs/default.yaml --fold 1 --out runs/centered
+pytest
+```
+Training resumes from `state.pt`. Outputs go to `runs/<name>/fold_XX/`:
+- `normalizer.npz`;
+- `<arm>/{raw,calibrated}.pt` and `<arm>/complete.json`;
+- `metrics.json`, with R² / MSE against EVEE on held-out missense and ClinVar AUROC on labeled held-out
+  missense, each with gene-bootstrap 95% CIs.
+
+## Reference (uncentred inputs, fold 1)
+| arm | R² | AUROC |
+|---|---|---|
+| full | 0.724 | 0.948 |
+| evee | 0.591 | 0.915 |
+| EVEE score | — | 0.970 |

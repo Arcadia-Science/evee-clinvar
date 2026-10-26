@@ -1,0 +1,19 @@
+[project]
+name = "glassbox-roar"
+version = "0.1.0"
+description = "Glass box surrogates and keep-and-retrain (ROAR) students for EVEE ClinVar feature faithfulness"
+requires-python = ">=3.10"
+dependencies = ["numpy", "pandas", "pyarrow", "pyyaml", "scipy", "scikit-learn", "torch"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+glassbox-roar = "glassbox_roar.cli:main"
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

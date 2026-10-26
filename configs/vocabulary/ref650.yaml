@@ -1,0 +1,102 @@
+# Figure Z vocabulary arm `ref650`: 325 regional heads (Δ + reference). Only the `full` arm is meaningful.
+data:
+  cohort: consequence/outputs/regional_delta_oof/prepared/cohort.parquet
+  features: evee-features-650/outputs/prepared/x650.npy
+  n_regional: 325
+  n_units: 325
+  target: consequence-retrain/outputs/roar_evee_score_top10/targets/evee_probability.npy
+  validation_buckets: 15
+  reference: true
+data_root: ../../..
+evaluate:
+  bootstrap: 1000
+  bootstrap_seed: 42
+  valueswap_seed: 7
+experiment:
+  folds:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  gpu_jobs: 5
+  maskonly_arms:
+  - evee
+  - delta_fixed
+  - zscore_matched
+  - glassbox_matched
+  - glassbox_fixed
+  - treeshap_matched
+  - treeshap_fixed
+  - clinvar_matched
+  - clinvar_fixed
+  - missense_matched
+  - missense_fixed
+  replicate_arms:
+  - full
+  - evee
+  - glassbox_matched
+  - glassbox_fixed
+  - treeshap_matched
+  - treeshap_fixed
+  value_arms:
+  - evee
+  - glassbox_matched
+  - glassbox_fixed
+  - glassbox_pooled
+  - treeshap_matched
+  - treeshap_fixed
+  - treeshap_pooled
+  - clinvar_matched
+  - clinvar_fixed
+  - clinvar_pooled
+  - missense_matched
+  - missense_fixed
+  - missense_pooled
+  - delta_fixed
+  - delta_pooled
+  - zscore_matched
+  - random_matched
+  - random_fixed
+label_selectors:
+  dropout: 0.1
+  epochs: 10
+  seed:
+    clinvar: 42
+    missense: 42
+  seed_stride:
+    clinvar: 1000
+    missense: 2000
+lightgbm:
+  early_stopping: 30
+  params:
+    learning_rate: 0.05
+    max_bin: 127
+    metric: l2
+    min_data_in_leaf: 200
+    num_leaves: 31
+    num_threads: 8
+    objective: regression_l2
+  rounds: 300
+  seed: 44
+model:
+  dropout: 0.2
+  hidden_size: 768
+  intercept: head
+  n_layers: 5
+selection:
+  random_seed: 20260923
+  regional_threshold: 0.2
+  site_threshold: 0.1
+  top_k: 10
+train:
+  batch_size: 1024
+  early_stop_start: 20
+  grad_clip: 5.0
+  learning_rate: 7.0e-05
+  max_epochs: 60
+  min_delta: 1.0e-05
+  patience: 8
+  replicate_seed_stride: 500
+  seed: 45
+  weight_decay: 0.0001
