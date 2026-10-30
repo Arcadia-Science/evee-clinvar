@@ -3,7 +3,18 @@ name = "glassbox-roar"
 version = "0.1.0"
 description = "Glass box surrogates and keep-and-retrain (ROAR) students for EVEE ClinVar feature faithfulness"
 requires-python = ">=3.10"
-dependencies = ["numpy", "pandas", "pyarrow", "pyyaml", "scipy", "scikit-learn", "torch"]
+dependencies = [
+    "numpy",
+    "pandas",
+    "pyarrow",
+    "pyyaml",
+    "scipy",
+    "scikit-learn",
+    "torch",
+    "lightgbm>=4.7.0",
+    "matplotlib>=3.10.9",
+    "arcadia-pycolor>=0.8.0",
+]
 
 [project.optional-dependencies]
 test = ["pytest"]
