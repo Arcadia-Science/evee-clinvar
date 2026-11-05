@@ -23,14 +23,37 @@ args = parser.parse_args()
 OUT = args.out; OUT.mkdir(parents=True, exist_ok=True)
 summary = json.load(open(args.summary))
 
-def restyle(fn, drop_random=False, plt_override=None):
+def restyle(fn, drop_random=False, plt_override=None, ref_arrows=False):
     src = inspect.getsource(fn)
+    if ref_arrows:  # budget figure: the reference values as off-scale arrows at the right edge, not dashed lines
+        block = ('        ax.axvline(arms["full"][metric], color=apc.charcoal, linestyle="--", linewidth=1)\n'
+                 '        ax.text(arms["full"][metric], -0.6, "all 184 heads ", ha="right", va="bottom")\n'
+                 '        if metric == "auroc":\n'
+                 '            ax.axvline(arms["evee_score"]["auroc"], color=apc.charcoal, linestyle="--", linewidth=1)\n'
+                 '            ax.text(arms["evee_score"]["auroc"], -0.6, " EVEE score", ha="left", va="bottom")\n')
+        assert block in src
+        src = src.replace(block,
+            '        refs = [("all 184 heads", arms["full"][metric])]\n'
+            '        if metric == "auroc": refs.append(("EVEE score", arms["evee_score"]["auroc"]))\n'
+            '        for j, (label, value) in enumerate(refs): offscale_right(ax, -0.95 - 0.45 * j, value, label, apc.charcoal)\n'
+            '        ax.margins(x=0.1)\n')
+        assert src.count("ax.set_ylim(len(names) - 0.5, -0.9)") == 1
+        src = src.replace("ax.set_ylim(len(names) - 0.5, -0.9)", "ax.set_ylim(len(names) - 0.5, -1.7)")
     src, n = re.subn(r'ax\.scatter\(folds, \[i\] \* len\(folds\), color=color, alpha=[\d.]+, s=20, zorder=2\)',
                      'ax.scatter(folds, [i + 0.22] * len(folds), color=color, alpha=0.7, s=18, linewidths=0, zorder=4)', src)
     assert n == 1
     src, n = re.subn(r'markersize=7,\s*capsize=3, zorder=3\)', 'markersize=8, elinewidth=3, capsize=0, zorder=3)', src)
     assert n == 1
     src = src.replace('xytext=(0, 8)', 'xytext=(0, 9)')
+    # y tick labels only on the left panel; hide them after style_plot, whose capitalization step
+    # rewrites the (shared) tick formatter from the visible labels and would blank the left panel too
+    assert src.count('apc.mpl.style_plot(ax, monospaced_axes="x", categorical_axes="y")\n') == 1
+    src = src.replace('apc.mpl.style_plot(ax, monospaced_axes="x", categorical_axes="y")\n',
+                      'apc.mpl.style_plot(ax, monospaced_axes="x", categorical_axes="y")\n'
+                      '        ax.tick_params(axis="y", labelleft=ax is axes[0])\n')
+    if "_minus_{ref}" in src:  # paired figure: the zero line is the reference arm, so draw it in its color
+        assert src.count("ax.axvline(0, color=apc.charcoal, linewidth=1)") == 1
+        src = src.replace("ax.axvline(0, color=apc.charcoal, linewidth=1)", "ax.axvline(0, color=apc.dragon, linewidth=1.5, zorder=1)")
     if "arms[arm]\n" in src:  # budget figure: no CIs (rows are paired; compare in the paired figure)
         assert src.count("xerr=[[mean - lo], [hi - mean]], ") == 1
         src = src.replace("xerr=[[mean - lo], [hi - mean]], ", "")
@@ -46,7 +69,7 @@ def restyle(fn, drop_random=False, plt_override=None):
     if drop_random:
         for old, new in [('[ref.split("_")[0], "random"]', '[ref.split("_")[0]]'), ('[ref, f"random_{budget}"]', '[ref]')]:
             assert old in src; src = src.replace(old, new)
-    ns = dict(F.__dict__, offscale=offscale)
+    ns = dict(F.__dict__, offscale=offscale, offscale_right=offscale_right)
     if plt_override is not None: ns["plt"] = plt_override
     exec(src, ns); return ns[fn.__name__]
 
@@ -63,6 +86,14 @@ def offscale(ax, i, mean, ci, color):
     ax.plot(0.012, i, marker="<", markersize=9, color=color, transform=trans, clip_on=False, zorder=3)
     ax.annotate(f"{mean:.3f}", (0.012, i), xycoords=trans, xytext=(9, 0),
                 textcoords="offset points", ha="left", va="center")
+
+def offscale_right(ax, y, value, label, color):
+    """A reference value beyond the right edge: label and value, then a right-pointing marker on the edge."""
+    from matplotlib.transforms import blended_transform_factory
+    trans = blended_transform_factory(ax.transAxes, ax.transData)
+    ax.plot(0.988, y, marker=">", markersize=9, color=color or apc.charcoal, transform=trans, clip_on=False, zorder=3)
+    ax.annotate(label if color is None else f"{label} {value:.3f}", (0.988, y), xycoords=trans, xytext=(-9, 0),
+                textcoords="offset points", ha="right", va="center")
 
 def hook(path, size, filetypes, **k):
     fig = plt.gcf(); tidy(fig.axes)
@@ -87,8 +118,82 @@ t, r, _ = F.BUDGETS["fixed"]; F.BUDGETS["fixed"] = (t, r, "EVEE's |Δ| ranking")
 apc.mpl.save_figure = hook
 apc.mpl.setup()
 
-F.leakage_figure(summary, OUT, apc)
-F.valueswap_figure(summary, OUT, apc)
+# Selector colors as in the budget figures; the condition is shown by marker fill and shape instead.
+SEL_COLORS = {"treeshap": apc.aegean, "glassbox": apc.amber, "clinvar": apc.rose, "missense": apc.lime,
+              "evee": apc.dragon, "delta": apc.dragon, "random": apc.charcoal}
+
+def _key(condition_markers):
+    from matplotlib.lines import Line2D
+    return [Line2D([], [], linestyle="none", color=apc.charcoal, label=label, **kw)
+            for label, kw in condition_markers]
+
+def leakage_figure(summary, out, apc):
+    """Raw (filled) and leakage-adjusted (open) gains over EVEE's ranking, colored by selector."""
+    arms = summary["arms"]
+    order = list(reversed(F.SELECTORS))  # TreeSHAP on top, as in the budget figures
+    fig, axes = plt.subplots(2, 2, figsize=apc.mpl.get_figure_dimensions("full_wide"), sharey=True,
+                             layout="constrained")
+    for col, (budget, (title, ref, ref_label)) in enumerate(F.BUDGETS.items()):
+        for row, metric in enumerate(("r2", "auroc")):
+            ax = axes[row, col]
+            for i, name in enumerate(order):
+                entry, color = arms[f"{name}_{budget}"], SEL_COLORS[name]
+                for offset, key, face in ((-0.15, f"{metric}_minus_{ref}", color),
+                                          (0.15, f"{metric}_leakage_adjusted", "white")):
+                    mean, err = F._interval(entry[key])
+                    ax.errorbar(mean, i + offset, xerr=err, fmt="o", color=color, markerfacecolor=face,
+                                markeredgewidth=1.6, markersize=7, elinewidth=2, capsize=0, zorder=3)
+            ax.axvline(0, color=apc.charcoal, linewidth=1)
+            ax.set_yticks(range(len(order)), [F.LABELS[s] for s in order])
+            ax.set_ylim(len(order) - 0.5, -0.5)
+            metric_label = "R² vs EVEE score" if metric == "r2" else "ClinVar AUROC"
+            ax.set_xlabel(f"change in {metric_label} vs {ref_label}")
+            if row == 0:
+                ax.set_title(title)
+            ax.tick_params(axis="y", labelleft=True)
+            apc.mpl.style_plot(ax, monospaced_axes="x", categorical_axes="y")
+    fig.legend(handles=_key([("raw gain", dict(marker="o", markersize=7)),
+                             ("leakage-adjusted gain", dict(marker="o", markersize=7, markerfacecolor="white",
+                                                            markeredgewidth=1.6))]),
+               loc="outside upper center", ncol=2)
+    apc.mpl.save_figure(str(out / "leakage_control"), size="full_wide", filetypes=["pdf", "svg", "png"],
+                        facecolor="white", transparent=False)
+    plt.close(fig)
+
+def valueswap_figure(summary, out, apc):
+    """Per selector: true values (filled), values swapped (open), mask-only (diamond); colored by selector."""
+    arms, swap = summary["arms"], summary["valueswap"]
+    fig, axes = plt.subplots(1, 2, figsize=apc.mpl.get_figure_dimensions("full_wide"), sharex=True,
+                             layout="constrained")
+    for ax, (budget, (title, ref, _)) in zip(axes, F.BUDGETS.items()):
+        names = list(reversed(F.SELECTORS)) + [ref.split("_")[0]]
+        arm_names = [f"{s}_{budget}" for s in reversed(F.SELECTORS)] + [ref]
+        for i, (name, arm) in enumerate(zip(names, arm_names)):
+            color = SEL_COLORS[name]
+            true, swapped = arms[arm]["r2"], swap[arm]["r2"]
+            mask_only = arms.get(f"maskonly_{arm}", {}).get("r2")
+            ax.plot([swapped, true], [i, i], color=color, alpha=0.35, linewidth=2, zorder=1)
+            ax.scatter(true, i, color=color, s=55, zorder=3)
+            ax.scatter(swapped, i, facecolor="white", edgecolor=color, linewidth=1.6, s=55, zorder=3)
+            if mask_only is not None:
+                ax.scatter(mask_only, i, color=color, marker="D", s=40, zorder=3)
+        ax.axvline(0, color=apc.charcoal, linewidth=1)
+        ax.set_yticks(range(len(names)), [F.LABELS[n] for n in names])
+        ax.set_ylim(len(names) - 0.5, -0.5)
+        ax.set_xlabel("R² vs EVEE score")
+        ax.set_title(title)
+        apc.mpl.style_plot(ax, monospaced_axes="x", categorical_axes="y")
+    fig.legend(handles=_key([("true values", dict(marker="o", markersize=8)),
+                             ("values swapped", dict(marker="o", markersize=8, markerfacecolor="white",
+                                                     markeredgewidth=1.6)),
+                             ("mask-only (no values)", dict(marker="D", markersize=6))]),
+               loc="outside upper center", ncol=3)
+    apc.mpl.save_figure(str(out / "value_swap"), size="full_wide", filetypes=["pdf", "svg", "png"],
+                        facecolor="white", transparent=False)
+    plt.close(fig)
+
+leakage_figure(summary, OUT, apc)
+valueswap_figure(summary, OUT, apc)
 if not args.student:
     restyle(F.budget_figure)(summary, OUT, apc, "matched")
     for e in ("pdf", "png", "svg"):
@@ -105,17 +210,29 @@ class Panel:
     def subplots(self, *a, **k): return self.sub, self.sub.subplots(1, 2, sharey=True)
     def close(self, *a): pass
 
+def equalize(fig, axes):
+    """Let constrained layout place the panels, then give every panel the same width and height
+    (the common box per column and per row), so the four axes are the same size."""
+    fig.canvas.draw()
+    fig.set_layout_engine("none")
+    boxes = [ax.get_position() for ax in axes]
+    width = min(b.width for b in boxes); height = min(b.height for b in boxes)
+    lefts = {0: max(boxes[0].x0, boxes[2].x0), 1: max(boxes[1].x0, boxes[3].x0)}
+    for k, (ax, b) in enumerate(zip(axes, boxes)):
+        ax.set_position([lefts[k % 2], b.y1 - height, width, height])
+
 def combined(budget, name):
     w, h = apc.mpl.get_figure_dimensions("full_wide")
     fig = plt.figure(figsize=(w * 1.3, h * 1.4 * 2), layout="constrained")
     subfigs = fig.subfigures(2, 1, height_ratios=[1, 1], hspace=0.04)
     for sub, fn in zip(subfigs, (F.budget_figure, F.paired_figure)):
-        restyle(fn, plt_override=Panel(sub))(summary, OUT, apc, budget)
+        restyle(fn, plt_override=Panel(sub), ref_arrows=fn is F.budget_figure)(summary, OUT, apc, budget)
         tidy(sub.axes)
     for ax in subfigs[1].axes: ax.xaxis.set_major_locator(MaxNLocator(5))
     for ax in subfigs[0].axes: ax.xaxis.set_major_locator(MaxNLocator(7))
     for ax, letter in zip([a for sub in subfigs for a in sub.axes], "ABCD"):
         ax.set_title(letter, loc="left", fontweight="bold", x=-0.02)
+    equalize(fig, [a for sub in subfigs for a in sub.axes])
     for ext in ("pdf", "svg", "png"):
         fig.savefig(OUT / f"{name}.{ext}", dpi=300 if ext == "png" else None, facecolor="white", transparent=False)
     plt.close(fig)
@@ -125,3 +242,57 @@ if args.student:
     for b, (t, r, l) in F.BUDGETS.items(): F.BUDGETS[b] = (f"{t}, {args.student} students", r, l)
 combined("matched", "figure_budget_display_combined")
 combined("fixed", "figure_budget_twenty_combined")
+
+# Differences-only version of the combined figure: the paired row alone, each mean labelled with its absolute value
+# above the difference; Random as a row (off-scale left), all heads and (AUROC) the EVEE score as off-scale right arrows.
+def diffs_figure(budget, out_name):
+    arms, per_fold = summary["arms"], summary["per_fold"]
+    title, ref, ref_label = F.BUDGETS[budget]
+    names = list(reversed(F.SELECTORS)) + ["random"]
+    arm_names = [f"{s}_{budget}" for s in names]
+    noise = max(abs(r["r2"] - r["r2_replicate_1"]) for r in summary["replicate_2"].values())
+    w, h = apc.mpl.get_figure_dimensions("full_wide")
+    fig, axes = plt.subplots(1, 2, figsize=(w * 1.3, h * 1.55), sharey=True, layout="constrained")
+    for ax, metric, xlabel in zip(axes, ("r2", "auroc"), ("Change in R² vs EVEE score", "Change in ClinVar AUROC")):
+        for i, (name, arm) in enumerate(zip(names, arm_names)):
+            color, entry = SEL_COLORS[name], arms[arm][f"{metric}_minus_{ref}"]
+            mean, (lo, hi) = entry["mean"], entry["ci95"]
+            label = f"{mean:+.3f}" + (" n.s." if entry["p"] >= 0.05 else "")
+            if name == "random":  # far below the scale: left-pointing marker with absolute value and difference
+                offscale(ax, i, arms[arm][metric], None, color)
+                ax.annotate(f"({label})", (0.012, i), xycoords=ax.get_yaxis_transform(), xytext=(9, -11),
+                            textcoords="offset points", ha="left", va="center", color=apc.charcoal)
+                for t in ax.texts:
+                    if t.get_text() == f"{arms[arm][metric]:.3f}": t.set_position((9, 2))
+                continue
+            folds = [per_fold[f][arm][metric] - per_fold[f][ref][metric] for f in per_fold]
+            ax.scatter(folds, [i + 0.22] * len(folds), color=color, alpha=0.7, s=18, linewidths=0, zorder=4)
+            ax.errorbar(mean, i, xerr=[[mean - lo], [hi - mean]], fmt="D", color=color, markersize=8,
+                        elinewidth=3, capsize=0, zorder=3)
+            ax.annotate(label, (mean, i), xytext=(0, 9), textcoords="offset points", ha="center", color=apc.charcoal)
+            ax.annotate(f"{arms[arm][metric]:.3f}", (mean, i), xytext=(0, 22), textcoords="offset points", ha="center")
+        refs = [("all 184 heads", "full")]
+        if metric == "auroc": refs.append(("EVEE score", "evee_score"))
+        for j, (label, arm) in enumerate(refs):
+            value = arms[arm][metric]
+            offscale_right(ax, -0.95 - 0.45 * j, value, f"{label} {value:.3f} ({value - arms[ref][metric]:+.3f})", None)
+        ax.axvline(0, color=apc.dragon, linewidth=1.5, zorder=1)
+        if metric == "r2":
+            ax.axvspan(-noise, noise, color=apc.gray, alpha=0.5, linewidth=0, zorder=0)
+        ax.set_yticks(range(len(names)), [F.LABELS[n] for n in names])
+        ax.set_ylim(len(names) - 0.5, -1.7)
+        ax.margins(x=0.1)
+        lo_x, hi_x = ax.get_xlim(); ax.set_xlim(lo_x - 0.12 * (hi_x - lo_x), hi_x)  # room for the Random label
+        ax.set_xlabel(f"{xlabel}\n(minus {ref_label})")
+        ax.xaxis.set_major_locator(MaxNLocator(5))
+        ax.tick_params(axis="y", labelleft=True)  # style_plot capitalizes from the visible labels (shared formatter)
+        apc.mpl.style_plot(ax, monospaced_axes="x", categorical_axes="y")
+        ax.tick_params(axis="y", labelleft=ax is axes[0])
+    tidy(axes)
+    fig.suptitle(f"Differences from {ref_label} at {title}")
+    for ext in ("pdf", "svg", "png"):
+        fig.savefig(OUT / f"{out_name}.{ext}", dpi=300 if ext == "png" else None, facecolor="white", transparent=False)
+    plt.close(fig)
+
+diffs_figure("matched", "figure_budget_display_diffs")
+diffs_figure("fixed", "figure_budget_twenty_diffs")

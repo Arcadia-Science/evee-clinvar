@@ -158,7 +158,7 @@ def plot(d: dict, key: str, out: Path, apc) -> None:
     for i, f in enumerate(fams):
         ax_a.barh(i, 100 * rate(f), color=colors[f], alpha=.35, height=.65)
         ax_a.barh(i, 100 * rate(f, "family_recovered"), color=colors[f], height=.65)
-        ax_a.annotate(f"{100 * rate(f):.1f}% ({r['family_miss'].get(f, 0):,}/{r['family_base'].get(f, 0):,})",
+        ax_a.annotate(f"{r['family_miss'].get(f, 0):,}/{r['family_base'].get(f, 0):,}",
                       (100 * rate(f), i), textcoords="offset points", xytext=(4, 0), va="center", fontsize=9,
                       color=apc.charcoal)
     ax_a.set_yticks(range(len(fams)), fams)
