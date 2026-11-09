@@ -27,7 +27,7 @@ from .config import load_config
 from .data import load_dataset, test_rows, training_rows
 from .model import build_model
 from .normalize import Normalizer, fit_normalizer
-from .selection import (ARMS, HEURISTIC_SELECTORS, LABEL_SELECTORS, SELECTED_ARMS, SELECTORS, BUDGETS, Selector,
+from .selection import (ARMS, HEURISTIC_SELECTORS, LABEL_SELECTORS, SELECTED_ARMS, SELECTORS, SET_SELECTORS, BUDGETS, Selector,
                         mask_path, unpack)
 
 
@@ -252,7 +252,7 @@ def main(argv: list[str] | None = None) -> None:
         if name == "selector":
             p.add_argument("--kind", choices=LABEL_SELECTORS, required=True)
         if name == "masks":
-            p.add_argument("--selectors", nargs="+", choices=SELECTORS, default=list(SELECTORS))
+            p.add_argument("--selectors", nargs="+", choices=SELECTORS, default=[s for s in SELECTORS if s not in SET_SELECTORS])
         if name == "overlap":
             p.add_argument("--reference-masks", type=Path, required=True,
                            help="directory of packed (n_rows, ceil(n_units/8)) uint8 masks to compare against")

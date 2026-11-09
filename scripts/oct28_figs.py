@@ -53,7 +53,13 @@ def restyle(fn, drop_random=False, plt_override=None, ref_arrows=False):
                       '        ax.tick_params(axis="y", labelleft=ax is axes[0])\n')
     if "_minus_{ref}" in src:  # paired figure: the zero line is the reference arm, so draw it in its color
         assert src.count("ax.axvline(0, color=apc.charcoal, linewidth=1)") == 1
-        src = src.replace("ax.axvline(0, color=apc.charcoal, linewidth=1)", "ax.axvline(0, color=apc.dragon, linewidth=1.5, zorder=1)")
+        src = src.replace("ax.axvline(0, color=apc.charcoal, linewidth=1)",
+            "zero_line(ax, f'{ref_label}\\n{arms[ref][metric]:.3f}', len(names) - 0.5, -0.4)")
+        assert src.count("ax.axvspan(-noise, noise, color=apc.gray, alpha=0.5, linewidth=0, zorder=0)") == 1
+        src = src.replace("ax.axvspan(-noise, noise, color=apc.gray, alpha=0.5, linewidth=0, zorder=0)",
+                          "ax.fill_betweenx([len(names) - 0.5, -0.4], -noise, noise, color=apc.gray, alpha=0.5, linewidth=0, zorder=0)")
+        assert src.count("ax.set_ylim(len(names) - 0.5, -0.7)") == 1
+        src = src.replace("ax.set_ylim(len(names) - 0.5, -0.7)", "ax.set_ylim(len(names) - 0.5, -1.4)")
     if "arms[arm]\n" in src:  # budget figure: no CIs (rows are paired; compare in the paired figure)
         assert src.count("xerr=[[mean - lo], [hi - mean]], ") == 1
         src = src.replace("xerr=[[mean - lo], [hi - mean]], ", "")
@@ -69,7 +75,7 @@ def restyle(fn, drop_random=False, plt_override=None, ref_arrows=False):
     if drop_random:
         for old, new in [('[ref.split("_")[0], "random"]', '[ref.split("_")[0]]'), ('[ref, f"random_{budget}"]', '[ref]')]:
             assert old in src; src = src.replace(old, new)
-    ns = dict(F.__dict__, offscale=offscale, offscale_right=offscale_right)
+    ns = dict(F.__dict__, offscale=offscale, offscale_right=offscale_right, zero_line=zero_line)
     if plt_override is not None: ns["plt"] = plt_override
     exec(src, ns); return ns[fn.__name__]
 
@@ -94,6 +100,17 @@ def offscale_right(ax, y, value, label, color):
     ax.plot(0.988, y, marker=">", markersize=9, color=color or apc.charcoal, transform=trans, clip_on=False, zorder=3)
     ax.annotate(label if color is None else f"{label} {value:.3f}", (0.988, y), xycoords=trans, xytext=(-9, 0),
                 textcoords="offset points", ha="right", va="center")
+
+def zero_line(ax, text, y_bottom, y_top):
+    """The reference arm as a short red line at zero, from the bottom of the rows to just above the top row,
+    with its name and absolute value centered above it; the x-axis is widened if the label needs the room."""
+    ax.plot([0, 0], [y_bottom, y_top], color=apc.dragon, linewidth=1.5, zorder=1, clip_on=False)
+    t = ax.annotate(text, (0, y_top), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom",
+                    color=apc.dragon, linespacing=1.1)
+    ax.figure.canvas.draw()
+    bbox = t.get_window_extent().transformed(ax.transData.inverted())
+    lo, hi = ax.get_xlim()
+    if bbox.x0 < lo: ax.set_xlim(bbox.x0 - 0.08 * (hi - lo), hi)
 
 def hook(path, size, filetypes, **k):
     fig = plt.gcf(); tidy(fig.axes)
@@ -276,13 +293,13 @@ def diffs_figure(budget, out_name):
         for j, (label, arm) in enumerate(refs):
             value = arms[arm][metric]
             offscale_right(ax, -0.95 - 0.45 * j, value, f"{label} {value:.3f} ({value - arms[ref][metric]:+.3f})", None)
-        ax.axvline(0, color=apc.dragon, linewidth=1.5, zorder=1)
         if metric == "r2":
-            ax.axvspan(-noise, noise, color=apc.gray, alpha=0.5, linewidth=0, zorder=0)
+            ax.fill_betweenx([len(names) - 0.5, -0.5], -noise, noise, color=apc.gray, alpha=0.5, linewidth=0, zorder=0)
         ax.set_yticks(range(len(names)), [F.LABELS[n] for n in names])
         ax.set_ylim(len(names) - 0.5, -1.7)
         ax.margins(x=0.1)
         lo_x, hi_x = ax.get_xlim(); ax.set_xlim(lo_x - 0.12 * (hi_x - lo_x), hi_x)  # room for the Random label
+        zero_line(ax, f"{ref_label}\n{arms[ref][metric]:.3f}", len(names) - 0.5, -0.5)
         ax.set_xlabel(f"{xlabel}\n(minus {ref_label})")
         ax.xaxis.set_major_locator(MaxNLocator(5))
         ax.tick_params(axis="y", labelleft=True)  # style_plot capitalizes from the visible labels (shared formatter)

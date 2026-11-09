@@ -11,6 +11,9 @@ An arm is `full`, `evee` (EVEE's display rule), `{selector}_{budget}`, or `masko
              delta     |delta| (EVEE's ranking without thresholds)
              zscore    |delta - mean| / scale
              random    per-row seeded uniform scores
+             intersect units both glassbox and treeshap selected at that budget (pilot)
+             union     units either selected (pilot; exceeds the budget)
+             chance    glassbox AND the treeshap mask of a random other variant (frequency-matched null)
   budgets    matched   EVEE's displayed count in each view, per variant
              fixed     top_k regional + top_k site
              pooled    top 2 * top_k across both views
@@ -25,7 +28,8 @@ import numpy as np
 MODEL_SELECTORS = ("glassbox", "clinvar", "missense", "treeshap")
 LABEL_SELECTORS = ("clinvar", "missense")
 HEURISTIC_SELECTORS = ("delta", "zscore", "random")
-SELECTORS = MODEL_SELECTORS + HEURISTIC_SELECTORS
+SET_SELECTORS = ("intersect", "union", "chance", "merge")  # merge: rank-merged union held to the budget (pilot)
+SELECTORS = MODEL_SELECTORS + HEURISTIC_SELECTORS + SET_SELECTORS
 BUDGETS = ("matched", "fixed", "pooled")
 SELECTED_ARMS = tuple(f"{s}_{b}" for s in SELECTORS for b in BUDGETS)
 VALUE_ARMS = ("full", "evee") + SELECTED_ARMS

@@ -165,8 +165,9 @@ def plot(d: dict, out: Path) -> None:
                 label = f"{e[key]:.0%}" if percent else f"{e[key]:+.2f}"
                 ax.annotate(label, (i, hi[i]), xytext=(0, 4), textcoords="offset points", ha="center",
                             color=apc.charcoal)
-                ax.annotate(f"n = {e['n']:,}", (i, 0), xytext=(0, 4), textcoords="offset points", ha="center",
-                            color=apc.white, fontsize=9)
+                ax.annotate(f"n =\n{e['n']:,}", (i, 0), xytext=(0, 4), textcoords="offset points", ha="center",
+                            va="bottom", color=apc.white, fontsize=apc.style_defaults.MONOSPACE_FONT_SIZE,
+                            family=apc.style_defaults.MONOSPACE_FONT, linespacing=1.0)
             ax.set_xticks(x, [e["level"] for e in entries])
             ax.set_xlabel(xlabel)
             if percent:

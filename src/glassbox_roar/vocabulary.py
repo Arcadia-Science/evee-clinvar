@@ -141,7 +141,21 @@ def summarize(runs: Path) -> dict:
     return result
 
 
-def plot(runs: Path, out: Path | None = None) -> None:
+def _edge_marker(ax, y, value, color, side):
+    """Off-scale value as an arrow at the axis edge with its value, as in the budget figures."""
+    from matplotlib.transforms import blended_transform_factory
+
+    trans = blended_transform_factory(ax.transAxes, ax.transData)
+    x, marker, dx, ha = (0.012, "<", 9, "left") if side == "left" else (0.988, ">", -9, "right")
+    ax.plot(x, y, marker=marker, markersize=9, color=color, transform=trans, clip_on=False, zorder=3)
+    ax.annotate(f"{value:.3f}", (x, y), xycoords=trans, xytext=(dx, 0), textcoords="offset points",
+                ha=ha, va="center", color=color)
+
+
+def plot(runs: Path, out: Path | None = None, refs: bool = False) -> None:
+    """With `refs`: EVEE's display student (mean 6.5 heads) as a row below the full students, the random
+    selector at the same budget as an off-scale arrow at the bottom, and the teacher (EVEE's covariance
+    probe) as an off-scale arrow at the top."""
     import arcadia_pycolor as apc
     import matplotlib
     import matplotlib.ticker
@@ -152,6 +166,14 @@ def plot(runs: Path, out: Path | None = None) -> None:
     d = json.loads((runs / "vocabulary" / "summary.json").read_text())
     apc.mpl.setup()
     sets = d["sets"]
+    random_set = teacher = None
+    if refs:
+        low = json.loads((runs / "vocabulary" / "summary_low_budget.json").read_text())
+        display = next(s for s in low if s["run"] == BASELINE)
+        random_set = next(s for s in low if s["run"] == "main/random_matched")
+        sets = [display] + sets
+        teacher_auc = json.loads((runs / "main" / "summary" / "summary.json").read_text())["arms"]["evee_score"]["auroc"]
+        teacher = {"r2_labeled": 1.0, "auroc": teacher_auc}
     # Constraint-like heads approximate predictors that may have seen pathogenicity labels.
     colors = [apc.amber if "constraint" in s["label"] else apc.aegean for s in sets]
     wrapped = {  # short lines so the text labels leave room for the plot area
@@ -161,8 +183,13 @@ def plot(runs: Path, out: Path | None = None) -> None:
         "+ substitution-property heads": "+ substitution\nheads",
         "+ unsupervised constraint heads": "+ unsupervised\nheads",
         "+ all constraint-like heads": "+ all constraint-\nlike heads",
+        "EVEE display heads (mean 6.5), Δ + reference": "EVEE displayed heads,\nΔ + reference",
     }
     labels = [f"{wrapped.get(s['label'], s['label'])} ({s['inputs']})" for s in sets]
+    ticks = list(range(len(sets)))
+    if refs:  # extra rows: random (off-scale left) below, the teacher (off-scale right) above
+        ticks = [-1] + ticks + [len(sets)]
+        labels = [f"random heads,\nΔ + reference ({random_set['inputs']})"] + labels + ["EVEE covariance\nprobe (teacher)"]
     width, height = apc.mpl.get_figure_dimensions("full_wide")
     fig, axes = plt.subplots(1, 2, figsize=(width, height * 1.6), sharey=True,
                              layout="constrained")
@@ -177,13 +204,19 @@ def plot(runs: Path, out: Path | None = None) -> None:
                         capsize=3, zorder=3)
             ax.annotate(f"{mean:.3f}", (mean, i), xytext=(0, 8), textcoords="offset points", ha="center",
                         color=apc.charcoal)
-        ax.set_yticks(range(len(sets)), labels)
-        ax.set_ylim(-0.5, len(sets) - 0.3)
+        if refs:  # pad x so the off-scale arrows' values sit clear of the data
+            ax.margins(x=0.12)
+            _edge_marker(ax, -1, random_set[key], apc.charcoal, "left")
+            _edge_marker(ax, len(sets), teacher[key], apc.charcoal, "right")
+        ax.set_yticks(ticks, labels)
+        ax.set_ylim(ticks[0] - 0.5, ticks[-1] + 0.5 if refs else len(sets) - 0.3)
         ax.set_xlabel(xlabel)
         ax.tick_params(axis="y", labelleft=True)
         apc.mpl.style_plot(ax, monospaced_axes="x", categorical_axes="y")
+        if refs:  # row labels on the left panel only (hidden after style_plot, which reads the visible labels)
+            ax.tick_params(axis="y", labelleft=ax is axes[0])
     fig.suptitle("Full students by annotation input set")
-    out = out or runs / "main" / "figures" / "figure_vocabulary"
+    out = out or runs / "main" / "figures" / ("figure_vocabulary_refs" if refs else "figure_vocabulary")
     for ext in ("png", "svg", "pdf"):
         fig.savefig(f"{out}.{ext}", dpi=300, facecolor="white", transparent=False)
     plt.close(fig)
@@ -413,7 +446,7 @@ def plot_scaled_selectors(runs: Path, out: Path | None = None, paired: bool = Fa
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("step", choices=("summarize", "summarize_low", "plot", "plot_scaled", "plot_scaled_low",
+    parser.add_argument("step", choices=("summarize", "summarize_low", "plot", "plot_refs", "plot_scaled", "plot_scaled_low",
                                            "plot_scaled_selectors", "plot_scaled_selectors_paired"))
     parser.add_argument("runs", type=Path)
     parser.add_argument("--out", type=Path,
@@ -424,8 +457,8 @@ def main() -> None:
     elif args.step == "summarize_low":
         summarize_low(args.runs, args.out)
     else:
-        if args.step == "plot":
-            plot(args.runs, args.out)
+        if args.step in ("plot", "plot_refs"):
+            plot(args.runs, args.out, refs=args.step == "plot_refs")
         elif args.step.startswith("plot_scaled_selectors"):
             plot_scaled_selectors(args.runs, args.out, paired=args.step.endswith("_paired"))
         else:

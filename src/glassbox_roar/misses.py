@@ -159,7 +159,8 @@ def plot(d: dict, key: str, out: Path, apc) -> None:
         ax_a.barh(i, 100 * rate(f), color=colors[f], alpha=.35, height=.65)
         ax_a.barh(i, 100 * rate(f, "family_recovered"), color=colors[f], height=.65)
         ax_a.annotate(f"{r['family_miss'].get(f, 0):,}/{r['family_base'].get(f, 0):,}",
-                      (100 * rate(f), i), textcoords="offset points", xytext=(4, 0), va="center", fontsize=9,
+                      (100 * rate(f), i), textcoords="offset points", xytext=(4, 0), va="center",
+                      fontsize=apc.style_defaults.MONOSPACE_FONT_SIZE, family=apc.style_defaults.MONOSPACE_FONT,
                       color=apc.charcoal)
     ax_a.set_yticks(range(len(fams)), fams)
     ax_a.set_xlim(0, 100 * max(rate(f) for f in fams) * 1.7)
@@ -170,8 +171,9 @@ def plot(d: dict, key: str, out: Path, apc) -> None:
     for i, g in enumerate(genes):
         ax_b.barh(i, g["miss"], color=colors[g["family"]], alpha=.35, height=.65)
         ax_b.barh(i, g["recovered"], color=colors[g["family"]], height=.65)
-        ax_b.annotate(f"{100 * g['rate']:.0f}%", (g["miss"], i), textcoords="offset points", xytext=(4, 0),
-                      va="center", fontsize=9, color=apc.charcoal)
+        ax_b.annotate(f"({100 * g['rate']:.0f}%)", (g["miss"], i), textcoords="offset points", xytext=(4, 0),
+                      va="center", fontsize=apc.style_defaults.MONOSPACE_FONT_SIZE,
+                      family=apc.style_defaults.MONOSPACE_FONT, color=apc.charcoal)
     ax_b.set_xlim(0, max(g["miss"] for g in genes) * 1.2)
     ax_b.set_xlabel("missed variants (label: % of gene)")
     ax_b.set_title(f"B. Top 10 of {r['n_genes_miss']:,} genes", loc="left")
@@ -204,11 +206,11 @@ def plot(d: dict, key: str, out: Path, apc) -> None:
     ax.barh(range(len(added)), [a["count"] for a in added], height=.65,
             color=[view_colors[a["view"]] for a in added])
     ax.set_yticks(range(len(added)), [a["display"] for a in added])
-    ax.set_xlabel(f"recovered variants with the head added (of {r['n_recovered']:,})")
-    ax.set_title(f"C. Heads the display omitted ({100 * r['added_below_threshold']:.0f}% below its thresholds)",
+    ax.set_xlabel(f"recovered variants with the feature added (of {r['n_recovered']:,})")
+    ax.set_title(f"C. Features the display omitted ({100 * r['added_below_threshold']:.0f}% below its thresholds)",
                  loc="left")
     apc.mpl.style_plot(ax, monospaced_axes="x", categorical_axes="y")
-    ax.legend(handles=[Patch(color=c, label=f"{v} head") for v, c in view_colors.items()], loc="lower right",
+    ax.legend(handles=[Patch(color=c, label=f"{v} feature") for v, c in view_colors.items()], loc="lower right",
               frameon=False)
     apc.mpl.save_figure(f"{stem}_heads", size="float", filetypes=["png", "svg", "pdf"], facecolor="white", transparent=False)
     plt.close(fig)
