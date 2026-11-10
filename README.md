@@ -55,3 +55,39 @@ Training resumes from `state.pt`. Outputs go to `runs/<name>/fold_XX/`:
 | full | 0.724 | 0.948 |
 | evee | 0.591 | 0.915 |
 | EVEE score | — | 0.970 |
+
+## Reproducing the pub's figures
+
+`scripts/reproduce.sh` rebuilds every summary table and figure. It has three stages:
+
+```
+scripts/reproduce.sh download   # ZENODO=<record> fetches data + pretrained runs
+scripts/reproduce.sh figures    # (default) summaries and figures from the pretrained runs; one fold of GPU work (~15 min)
+scripts/reproduce.sh train      # retrain everything first (5 folds, ~100 GPU-hours), then figures
+```
+
+Environment: `PY` (python with the package installed; default `.venv/bin/python`), `DATA` (data root, see the
+table above; default the sibling-repo layout in `configs/default.yaml`), `RUNS` (directory holding `main/`
+and `vocabulary/`; default `runs`), `FORCE=1` to recompute summaries that already exist.
+
+The figure stage expects, under `$RUNS`:
+
+| path | contents |
+|---|---|
+| `main/config.resolved.yaml` | the resolved config of the main run |
+| `main/fold_0X/normalizer.npz` | centring baseline and scale for the fold |
+| `main/fold_0X/<arm>/calibrated.pt` | every glass box student (`full`, `evee`, `<selector>_<budget>`, `maskonly_*`), temperature folded in |
+| `main/fold_0X/selectors/{clinvar,missense}/calibrated.pt`, `selectors/lightgbm/model.txt` | the ranking models |
+| `main/fold_0X/masks/<arm>.npy` | packed per-variant unit masks (regenerable with `glassbox-roar masks`) |
+| `main/fold_0X/predictions/<arm>[__replicate_2\|__valueswap].npy` | held-out missense predictions (regenerable with `evaluate` / `valueswap`) |
+| `main/fold_0X/lgbm_students/<arm>[__valueswap].npy` | LightGBM student predictions |
+| `vocabulary/<set>/{config.resolved.yaml, fold_0X/{normalizer.npz, full/calibrated.pt, predictions/full.npy}}` | full students on the larger vocabularies (`configs/vocabulary/*.yaml`) |
+
+Data files beyond the three in the table above: `feature_names.json` (head names) and `heads.json` (head →
+protein family), keyed `feature_names` and `head_info` in `configs/default.yaml`; the vocabulary runs need
+`x650.npy` and `eff.npy` from `configs/vocabulary/*.yaml`.
+
+Outputs: `$RUNS/main/summary/*.json` (the ROAR table, LightGBM students, conservative tests, gap recovered,
+attribution agreement, missed and misleading features, reference vs delta, occlusion) and figures in
+`$RUNS/main/figures/` (budget, leakage control, value swap, explanation consensus, misses, misleading,
+occlusion, vocabulary), `figures_oct28/` and `figures_oct28_lgbm/` (the restyled keep-and-retrain figures).

@@ -36,6 +36,12 @@ FEATURE_NAMES = "evee-features-184/outputs/prepared/feature_names.json"
 HEAD_INFO = "evee-features-184-ref-roar/outputs/rescue/heads.json"
 
 
+def _data_file(config: dict, key: str, default: str) -> Path:
+    """`data.<key>` from the config if set (absolute or relative to data_root), else the legacy default."""
+    path = Path(config["data"].get(key, default))
+    return path if path.is_absolute() else Path(config["data_root"]) / path
+
+
 def family(gene: str) -> str:
     for name, pattern in FAMILIES:
         if re.match(pattern, gene):
@@ -60,8 +66,8 @@ def compute(run: Path, cut: float) -> dict:
                                                         "outer_fold"])
     features = np.load(paths["features"], mmap_mode="r")
     target = np.load(paths["target"])
-    names = json.loads((root / FEATURE_NAMES).read_text())
-    heads = json.loads((root / HEAD_INFO).read_text())["heads"]
+    names = json.loads(_data_file(config, "feature_names", FEATURE_NAMES).read_text())
+    heads = json.loads(_data_file(config, "head_info", HEAD_INFO).read_text())["heads"]
     labels = cohort["label_binary"].to_numpy()
     genes = cohort["gene_name"].to_numpy().astype(str)
     missense = cohort["consequence_class"].to_numpy() == "Missense"

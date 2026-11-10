@@ -152,7 +152,7 @@ def _edge_marker(ax, y, value, color, side):
                 ha=ha, va="center", color=color)
 
 
-def plot(runs: Path, out: Path | None = None, refs: bool = False) -> None:
+def plot(runs: Path, out: Path | None = None, refs: bool = False, r2_key: str = "r2_labeled") -> None:
     """With `refs`: EVEE's display student (mean 6.5 heads) as a row below the full students, the random
     selector at the same budget as an off-scale arrow at the bottom, and the teacher (EVEE's covariance
     probe) as an off-scale arrow at the top."""
@@ -171,13 +171,19 @@ def plot(runs: Path, out: Path | None = None, refs: bool = False) -> None:
         low = json.loads((runs / "vocabulary" / "summary_low_budget.json").read_text())
         display = next(s for s in low if s["run"] == BASELINE)
         random_set = next(s for s in low if s["run"] == "main/random_matched")
+        if r2_key == "r2_all":  # low-budget summary is labeled-only; all-missense values are in the main summary
+            main = json.loads((runs / "main" / "summary" / "summary.json").read_text())
+            for entry, arm in ((display, "evee"), (random_set, "random_matched")):
+                entry["r2_all"], entry["r2_all_ci95"] = main["arms"][arm]["r2"], main["arms"][arm]["r2_ci95"]
+                for f, pf in zip(main["per_fold"], entry["per_fold"]):
+                    pf["r2_all"] = main["per_fold"][f][arm]["r2"]
         sets = [display] + sets
         teacher_auc = json.loads((runs / "main" / "summary" / "summary.json").read_text())["arms"]["evee_score"]["auroc"]
-        teacher = {"r2_labeled": 1.0, "auroc": teacher_auc}
+        teacher = {r2_key: 1.0, "auroc": teacher_auc}
     # Constraint-like heads approximate predictors that may have seen pathogenicity labels.
     colors = [apc.amber if "constraint" in s["label"] else apc.aegean for s in sets]
     wrapped = {  # short lines so the text labels leave room for the plot area
-        "92 display heads, Δ + reference": "92 display heads,\nΔ + reference",
+        "92 display heads, Δ + reference": "184 heads (92 annotations),\nΔ + reference",
         "325 heads, Δ only": "325 heads,\nΔ only",
         "325 heads, Δ + reference": "325 heads,\nΔ + reference",
         "+ substitution-property heads": "+ substitution\nheads",
@@ -193,7 +199,8 @@ def plot(runs: Path, out: Path | None = None, refs: bool = False) -> None:
     width, height = apc.mpl.get_figure_dimensions("full_wide")
     fig, axes = plt.subplots(1, 2, figsize=(width, height * 1.6), sharey=True,
                              layout="constrained")
-    for ax, key, folds_key, xlabel in ((axes[0], "r2_labeled", "r2_labeled", "R² vs EVEE score (labeled variants)"),
+    r2_label = "R² vs EVEE score (labeled variants)" if r2_key == "r2_labeled" else "R² vs EVEE score (all missense variants)"
+    for ax, key, folds_key, xlabel in ((axes[0], r2_key, r2_key, r2_label),
                                        (axes[1], "auroc", None, "ClinVar AUROC")):
         for i, (s, color) in enumerate(zip(sets, colors)):
             mean, (lo, hi) = s[key], s[f"{key}_ci95"]
@@ -446,7 +453,7 @@ def plot_scaled_selectors(runs: Path, out: Path | None = None, paired: bool = Fa
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("step", choices=("summarize", "summarize_low", "plot", "plot_refs", "plot_scaled", "plot_scaled_low",
+    parser.add_argument("step", choices=("summarize", "summarize_low", "plot", "plot_refs", "plot_refs_all", "plot_scaled", "plot_scaled_low",
                                            "plot_scaled_selectors", "plot_scaled_selectors_paired"))
     parser.add_argument("runs", type=Path)
     parser.add_argument("--out", type=Path,
@@ -459,6 +466,8 @@ def main() -> None:
     else:
         if args.step in ("plot", "plot_refs"):
             plot(args.runs, args.out, refs=args.step == "plot_refs")
+        elif args.step == "plot_refs_all":  # all-missense R², as in the keep-and-retrain figures
+            plot(args.runs, args.out, refs=True, r2_key="r2_all")
         elif args.step.startswith("plot_scaled_selectors"):
             plot_scaled_selectors(args.runs, args.out, paired=args.step.endswith("_paired"))
         else:

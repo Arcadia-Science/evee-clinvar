@@ -3,7 +3,11 @@ Random is drawn as an off-scale marker at the left edge so it does not stretch t
 
     PYTHONPATH=src .venv/bin/python scripts/oct28_figs.py
     PYTHONPATH=src .venv/bin/python scripts/oct28_figs.py --summary runs/main/summary/lgbm_figure_summary.json \\
-        --out runs/main/figures_oct28_lgbm --student LightGBM   # combined figures only
+        --out runs/main/figures_oct28_lgbm --student LightGBM \
+        --tests runs/main/summary/conservative_tests_lgbm.json   # combined figures only
+
+"n.s." labels use the fold-level paired t-test, Holm-corrected (p_fold_t_holm from scripts/conservative_tests.py);
+random, which is outside the Holm family, keeps the fold-level t-test p. Error bars stay the gene-bootstrap 95% CI.
 
 Reads runs/main/summary/summary.json and writes runs/main/figures_oct28/ (display count, with and
 without random, and paired differences). Patches figures.py in memory; figures.py itself is unchanged.
@@ -19,9 +23,13 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--summary", type=Path, default=Path("runs/main/summary/summary.json"))
 parser.add_argument("--out", type=Path, default=Path("runs/main/figures_oct28"))
 parser.add_argument("--student", help="name of the retrained model, added to titles; also skips the single figures")
+parser.add_argument("--tests", type=Path, default=Path("runs/main/summary/conservative_tests.json"))
 args = parser.parse_args()
 OUT = args.out; OUT.mkdir(parents=True, exist_ok=True)
 summary = json.load(open(args.summary))
+for t in json.load(open(args.tests)):  # significance labels: fold-level t-test, Holm-corrected
+    entry = summary["arms"][t["arm"]][f"{t['metric']}_minus_{t['ref']}"]
+    entry["p_normal"], entry["p"] = entry["p"], t.get("p_fold_t_holm", t["p_fold_t"])
 
 def restyle(fn, drop_random=False, plt_override=None, ref_arrows=False):
     src = inspect.getsource(fn)
