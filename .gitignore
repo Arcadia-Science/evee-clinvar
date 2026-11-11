@@ -6,3 +6,7 @@ __pycache__/
 *.pyc
 *.md
 !README.md
+
+# internal S3 test of the Zenodo bundle (not for the public repo)
+scripts/reproduce_s3.sh
+s3_bundle/

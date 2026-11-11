@@ -138,7 +138,8 @@ def compute(run: Path, fold: int, n_variants: int, n_references: int, n_samples:
     return out
 
 
-def plot(d: dict, out: Path) -> None:
+def plot(d: dict, out: Path, overlap_labels: bool = False) -> None:
+    """`overlap_labels`: label each excess bar with the mean top-10 overlap itself (heads in common) over the excess."""
     import arcadia_pycolor as apc
     import matplotlib
 
@@ -146,7 +147,7 @@ def plot(d: dict, out: Path) -> None:
     import matplotlib.pyplot as plt
 
     apc.mpl.setup()
-    group_colors = [apc.seaweed, apc.aegean, apc.rose]
+    group_colors = [apc.aegean] * 3 if overlap_labels else [apc.seaweed, apc.aegean, apc.rose]
     figures = (("explanation_consensus", "stable", "stable_ci", "variants with a stable explanation", True),
                ("explanation_consensus_gb_lgbm", "excess", "excess_ci",
                 "top-10 overlap beyond chance (heads)", False))
@@ -163,8 +164,10 @@ def plot(d: dict, out: Path) -> None:
             ax.errorbar(x, values, yerr=[values - lo, hi - values], fmt="none", ecolor=apc.charcoal, capsize=3)
             for i, e in enumerate(entries):
                 label = f"{e[key]:.0%}" if percent else f"{e[key]:+.2f}"
+                if overlap_labels and not percent:
+                    label = f"{e['overlap']:.1f} heads\n({label})"
                 ax.annotate(label, (i, hi[i]), xytext=(0, 4), textcoords="offset points", ha="center",
-                            color=apc.charcoal)
+                            color=apc.charcoal, linespacing=1.1)
                 ax.annotate(f"n =\n{e['n']:,}", (i, 0), xytext=(0, 4), textcoords="offset points", ha="center",
                             va="bottom", color=apc.white, fontsize=apc.style_defaults.MONOSPACE_FONT_SIZE,
                             family=apc.style_defaults.MONOSPACE_FONT, linespacing=1.0)
@@ -173,6 +176,8 @@ def plot(d: dict, out: Path) -> None:
             if percent:
                 ax.set_ylim(0, 1.08)
                 ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+            elif overlap_labels:
+                ax.set_ylim(0, 1.75)
             ax.axhline(0, color=apc.charcoal, linewidth=1)
             if stratum == "evee":
                 ax.set_ylabel(ylabel)
@@ -190,6 +195,9 @@ def main() -> None:
     parser.add_argument("--references", type=int, default=2_000)
     parser.add_argument("--samples", type=int, default=64)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--out", type=Path, help="figure directory (default <run>/figures)")
+    parser.add_argument("--overlap-labels", action="store_true",
+                        help="label the overlap-beyond-chance bars with the mean number of heads in common")
     args = parser.parse_args()
     path = data_path(args.run)
     if args.step == "data":
@@ -202,9 +210,9 @@ def main() -> None:
                       f"overlap {e['overlap']:.2f} null {e['null']:.2f} excess {e['excess']:+.2f} "
                       f"[{e['excess_ci'][0]:+.2f}, {e['excess_ci'][1]:+.2f}]")
         return
-    out = args.run / "figures"
-    out.mkdir(exist_ok=True)
-    plot(json.loads(path.read_text()), out)
+    out = args.out or args.run / "figures"
+    out.mkdir(parents=True, exist_ok=True)
+    plot(json.loads(path.read_text()), out, args.overlap_labels)
     print("wrote", out)
 
 

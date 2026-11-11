@@ -241,10 +241,6 @@ def plot_scaled(runs: Path, out: Path | None = None, low_budget: bool = False) -
     d = json.loads((runs / "vocabulary" / "summary.json").read_text())
     apc.mpl.setup()
     sets = d["sets"]
-    if low_budget:  # small-budget students from runs/main, written by a one-off scoring script
-        sets = sets + json.loads((runs / "vocabulary" / "summary_low_budget.json").read_text())
-    sets = sorted(sets, key=lambda s: s["inputs"])
-    colors = [apc.amber if "constraint" in s["label"] else apc.aegean for s in sets]
     short = {
         "92 display heads, Δ + reference": "92 display heads, Δ + ref",
         "325 heads, Δ only": "325 heads, Δ only",
@@ -255,6 +251,12 @@ def plot_scaled(runs: Path, out: Path | None = None, low_budget: bool = False) -
         "EVEE display heads (mean 6.5), Δ + reference": "EVEE display, mean 6.5 heads, Δ + ref",
         "10 regional + 10 site heads, Δ + reference": "EVEE |Δ| top 10 + 10 heads, Δ + ref",
     }
+    if low_budget:  # the two EVEE-ranked small-budget students from runs/main (summarize_low also lists the
+        # other selectors, which plot_scaled_selectors draws)
+        sets = sets + [s for s in json.loads((runs / "vocabulary" / "summary_low_budget.json").read_text())
+                       if s["label"] in short]
+    sets = sorted(sets, key=lambda s: s["inputs"])
+    colors = [apc.amber if "constraint" in s["label"] else apc.aegean for s in sets]
     ys = [s["inputs"] for s in sets]
     # Spread label anchors so labels for crowded sets (650-672) do not overlap.
     lo, hi = (0, 760) if low_budget else (300, 760)

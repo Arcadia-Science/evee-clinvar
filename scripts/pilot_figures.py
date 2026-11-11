@@ -21,6 +21,9 @@ import numpy as np
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--run", type=Path, default=Path("runs/pilot_setops"))
 parser.add_argument("--out", type=Path, default=None)
+parser.add_argument("--no-titles", action="store_true", help="panel letters only, no titles or footnote")
+parser.add_argument("--recolor", action="store_true",
+                    help="occlusion figure: glass box amber, EVEE dragon, TreeSHAP aegean; EVEE-score bars all aegean")
 args = parser.parse_args()
 out = args.out or args.run / "figures"
 out.mkdir(parents=True, exist_ok=True)
@@ -40,25 +43,27 @@ def bars(ax, labels, values, los, his, colors, ylabel):
 # ---- occlusion -------------------------------------------------------------------------------------
 occ = json.loads((args.run / "summary" / "occlusion_fold01.json").read_text())
 pairs = occ["pairs"]
-series = [("glassbox_fixed", "Glass box\ngradient × input", apc.aegean), ("delta_fixed", "EVEE\n|Δ| ranking", apc.seaweed),
-          ("treeshap_fixed", "LightGBM\nTreeSHAP", apc.rose)]
+colors = (apc.amber, apc.dragon, apc.aegean) if args.recolor else (apc.aegean, apc.seaweed, apc.rose)
+series = [("glassbox_fixed", "Glass box\ngradient × input", colors[0]), ("delta_fixed", "EVEE\n|Δ| ranking", colors[1]),
+          ("treeshap_fixed", "LightGBM\nTreeSHAP", colors[2])]
 w, h = apc.mpl.get_figure_dimensions("full_wide")
 fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(w, h * 0.95), layout="constrained", gridspec_kw={"width_ratios": [3, 4]})
 vals = np.array([pairs[k]["all"][0]["excess"] for k, _, _ in series])
 ci = np.array([pairs[k]["all"][0]["excess_ci"] for k, _, _ in series])
 bars(ax_a, [l for _, l, _ in series], vals, ci[:, 0], ci[:, 1], [c for _, _, c in series], "heads shared with occlusion\nbeyond chance (of 20)")
-ax_a.set_title("A. Occlusion vs each ranking", loc="left")
+ax_a.set_title("A" if args.no_titles else "A. Occlusion vs each ranking", loc="left", fontweight="bold" if args.no_titles else None)
 ax_a.axhline(0, color=apc.charcoal, lw=0.8)
 for i, (k, _, _) in enumerate(series):
     ax_a.text(i, ci[i, 1] + 0.15, f'{pairs[k]["all"][0]["overlap"]:.1f} shared', ha="center", va="bottom", **mono)
 ax_a.set_ylim(0, ci[:, 1].max() + 1.2)
 ts = pairs["treeshap_fixed"]["evee"]
 vals = np.array([e["excess"] for e in ts]); ci = np.array([e["excess_ci"] for e in ts])
-bars(ax_b, [e["level"] for e in ts], vals, ci[:, 0], ci[:, 1], apc.rose, "TreeSHAP heads shared with occlusion\nbeyond chance (of 20)")
+bars(ax_b, [e["level"] for e in ts], vals, ci[:, 0], ci[:, 1], apc.aegean if args.recolor else apc.rose, "TreeSHAP heads shared with occlusion\nbeyond chance (of 20)")
 ax_b.set_xlabel("EVEE score")
-ax_b.set_title("B. Cross-model agreement rises with EVEE score", loc="left")
+ax_b.set_title("B" if args.no_titles else "B. Cross-model agreement rises with EVEE score", loc="left",
+               fontweight="bold" if args.no_titles else None)
 ax_b.set_ylim(0, ci[:, 1].max() + 0.3)
-fig.supxlabel(f'fold 1, {occ["n"]:,} held-out missense variants; chance pairs each variant with a random other variant '
+if not args.no_titles: fig.supxlabel(f'fold 1, {occ["n"]:,} held-out missense variants; chance pairs each variant with a random other variant '
          "in the same stratum; 95% gene-bootstrap CIs", x=0.0, ha="left", fontsize=apc.style_defaults.MONOSPACE_FONT_SIZE, color=apc.charcoal)
 apc.mpl.save_figure(str(out / "figure_occlusion"), size="full_wide", filetypes=["png", "svg", "pdf"], facecolor="white", bbox_inches="tight")
 plt.close(fig)

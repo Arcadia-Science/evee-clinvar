@@ -24,7 +24,14 @@ parser.add_argument("--summary", type=Path, default=Path("runs/main/summary/summ
 parser.add_argument("--out", type=Path, default=Path("runs/main/figures_oct28"))
 parser.add_argument("--student", help="name of the retrained model, added to titles; also skips the single figures")
 parser.add_argument("--tests", type=Path, default=Path("runs/main/summary/conservative_tests.json"))
+parser.add_argument("--scale", type=float, default=1.3,
+                    help="width of the 2-panel figures as a multiple of the Arcadia full_wide panel (1.0 = 1000 px)")
+parser.add_argument("--diffs-height", type=float, default=1.55, help="height of the diffs figures as a multiple of the full_wide panel height (at --scale 1.3)")
+parser.add_argument("--no-titles", action="store_true", help="drop the figure titles (suptitles); panel titles stay")
 args = parser.parse_args()
+if args.no_titles:
+    import matplotlib.figure
+    matplotlib.figure.FigureBase.suptitle = lambda self, *a, **k: None
 OUT = args.out; OUT.mkdir(parents=True, exist_ok=True)
 summary = json.load(open(args.summary))
 for t in json.load(open(args.tests)):  # significance labels: fold-level t-test, Holm-corrected
@@ -47,6 +54,9 @@ def restyle(fn, drop_random=False, plt_override=None, ref_arrows=False):
             '        ax.margins(x=0.1)\n')
         assert src.count("ax.set_ylim(len(names) - 0.5, -0.9)") == 1
         src = src.replace("ax.set_ylim(len(names) - 0.5, -0.9)", "ax.set_ylim(len(names) - 0.5, -1.7)")
+    else:  # budget figure: the EVEE score reference line is near the right edge, so label it on the left of the line
+        old_label = '            ax.text(arms["evee_score"]["auroc"], -0.6, " EVEE score", ha="left", va="bottom")\n'
+        src = src.replace(old_label, '            ax.text(arms["evee_score"]["auroc"], -0.6, "EVEE score ", ha="right", va="bottom")\n')
     src, n = re.subn(r'ax\.scatter\(folds, \[i\] \* len\(folds\), color=color, alpha=[\d.]+, s=20, zorder=2\)',
                      'ax.scatter(folds, [i + 0.22] * len(folds), color=color, alpha=0.7, s=18, linewidths=0, zorder=4)', src)
     assert n == 1
@@ -120,12 +130,25 @@ def zero_line(ax, text, y_bottom, y_top):
     lo, hi = ax.get_xlim()
     if bbox.x0 < lo: ax.set_xlim(bbox.x0 - 0.08 * (hi - lo), hi)
 
+def clear_right(ax, pad_px=8):
+    """Extend the x-axis to the right until the zero-line label (in dragon) no longer overlaps the
+    right-edge reference labels (in charcoal/black), which stay anchored to the axis edge."""
+    for _ in range(20):
+        ax.figure.canvas.draw()
+        red = [t for t in ax.texts if t.get_color() == apc.dragon]
+        refs = [t for t in ax.texts if t.get_ha() == "right" and t.get_text() and t not in red]
+        boxes = [t.get_window_extent() for t in red]
+        hit = any(b.x1 + pad_px > r.get_window_extent().x0 and b.y1 > r.get_window_extent().y0
+                  and b.y0 < r.get_window_extent().y1 for b in boxes for r in refs)
+        if not hit: return
+        lo, hi = ax.get_xlim(); ax.set_xlim(lo, hi + 0.05 * (hi - lo))
+
 def hook(path, size, filetypes, **k):
     fig = plt.gcf(); tidy(fig.axes)
-    w, h = fig.get_size_inches(); fig.set_size_inches(w * 1.3, h * 1.4)
+    w, h = fig.get_size_inches(); fig.set_size_inches(w * args.scale, h * 1.4 * args.scale / 1.3)
     if str(path).endswith("leakage_control"):  # 2x2: taller, y title on both rows, labels as in the budget figures
         from matplotlib.ticker import MaxNLocator
-        fig.set_size_inches(w * 1.3, h * 2.6)
+        fig.set_size_inches(w * args.scale, h * 2.6 * args.scale / 1.3)
         for i, ax in enumerate(fig.axes):
             ax.set_ylabel("Heads selected by" if i % 2 == 0 else "")
             metric, ref = ax.get_xlabel().removeprefix("change in ").split(" vs ", 1)[1:] and \
@@ -277,7 +300,8 @@ def diffs_figure(budget, out_name):
     arm_names = [f"{s}_{budget}" for s in names]
     noise = max(abs(r["r2"] - r["r2_replicate_1"]) for r in summary["replicate_2"].values())
     w, h = apc.mpl.get_figure_dimensions("full_wide")
-    fig, axes = plt.subplots(1, 2, figsize=(w * 1.3, h * 1.55), sharey=True, layout="constrained")
+    fig, axes = plt.subplots(1, 2, figsize=(w * args.scale, h * args.diffs_height * args.scale / 1.3), sharey=True,
+                             layout="constrained")
     for ax, metric, xlabel in zip(axes, ("r2", "auroc"), ("Change in R² vs EVEE score", "Change in ClinVar AUROC")):
         for i, (name, arm) in enumerate(zip(names, arm_names)):
             color, entry = SEL_COLORS[name], arms[arm][f"{metric}_minus_{ref}"]
@@ -308,6 +332,7 @@ def diffs_figure(budget, out_name):
         ax.margins(x=0.1)
         lo_x, hi_x = ax.get_xlim(); ax.set_xlim(lo_x - 0.12 * (hi_x - lo_x), hi_x)  # room for the Random label
         zero_line(ax, f"{ref_label}\n{arms[ref][metric]:.3f}", len(names) - 0.5, -0.5)
+        clear_right(ax)
         ax.set_xlabel(f"{xlabel}\n(minus {ref_label})")
         ax.xaxis.set_major_locator(MaxNLocator(5))
         ax.tick_params(axis="y", labelleft=True)  # style_plot capitalizes from the visible labels (shared formatter)
