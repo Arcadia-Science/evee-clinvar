@@ -3,13 +3,13 @@ Random is drawn as an off-scale marker at the left edge so it does not stretch t
 
     PYTHONPATH=src .venv/bin/python scripts/oct28_figs.py
     PYTHONPATH=src .venv/bin/python scripts/oct28_figs.py --summary runs/main/summary/lgbm_figure_summary.json \\
-        --out runs/main/figures_oct28_lgbm --student LightGBM \
+        --out runs/main/figures_pub/figures_pub_lgbm --student LightGBM \
         --tests runs/main/summary/conservative_tests_lgbm.json   # combined figures only
 
 "n.s." labels use the fold-level paired t-test, Holm-corrected (p_fold_t_holm from scripts/conservative_tests.py);
 random, which is outside the Holm family, keeps the fold-level t-test p. Error bars stay the gene-bootstrap 95% CI.
 
-Reads runs/main/summary/summary.json and writes runs/main/figures_oct28/ (display count, with and
+Reads runs/main/summary/summary.json and writes runs/main/figures_pub/ (display count, with and
 without random, and paired differences). Patches figures.py in memory; figures.py itself is unchanged.
 """
 import inspect, json, re
@@ -21,7 +21,7 @@ import glassbox_roar.figures as F
 import argparse
 parser = argparse.ArgumentParser()
 parser.add_argument("--summary", type=Path, default=Path("runs/main/summary/summary.json"))
-parser.add_argument("--out", type=Path, default=Path("runs/main/figures_oct28"))
+parser.add_argument("--out", type=Path, default=Path("runs/main/figures_pub"))
 parser.add_argument("--student", help="name of the retrained model, added to titles; also skips the single figures")
 parser.add_argument("--tests", type=Path, default=Path("runs/main/summary/conservative_tests.json"))
 parser.add_argument("--scale", type=float, default=1.3,

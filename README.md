@@ -89,8 +89,9 @@ protein family), keyed `feature_names` and `head_info` in `configs/default.yaml`
 
 Outputs: `$RUNS/main/summary/*.json` (the ROAR table, LightGBM students, conservative tests, gap recovered,
 attribution agreement, missed and misleading features, reference vs delta, occlusion) and figures in
-`$RUNS/main/figures/` (budget, leakage control, value swap, explanation consensus, misses, misleading,
-occlusion, vocabulary), `figures_oct28/` and `figures_oct28_lgbm/` (the restyled keep-and-retrain figures).
-`figures_pub/` holds copies of the pub's figures under their pub names: `fig4_budget_display_diffs`
-(`figures_oct28/figure_budget_display_diffs`), `fig5_budget_twenty_diff` (`figures_oct28/figure_budget_twenty_diffs`)
-and `fig6_vocabulary_refs` (`figures/figure_vocabulary_refs`), each as PDF, SVG and PNG.
+`$RUNS/main/figures_pub/`: the keep-and-retrain figures (display count, fixed budget, with and without random,
+paired differences), their LightGBM-student versions in `figures_pub/figures_pub_lgbm/`, and the pub's labeled
+figures `fig4_budget_display_diffs` (a copy of `figure_budget_display_diffs`), `fig5_budget_twenty_diff` (a copy of
+`figure_budget_twenty_diffs`) and `fig6_vocabulary_refs`, each as PDF, SVG and PNG. `ALL_FIGURES=1` additionally
+writes the supplementary figures (budget, leakage control, value swap, explanation consensus, misses, misleading,
+occlusion, remaining vocabulary plots) to `$RUNS/main/figures/`.

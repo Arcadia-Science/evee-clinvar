@@ -85,28 +85,32 @@ fresh "$RUNS/vocabulary/summary.json" && { log "vocabulary summarize"; "$PY" -m 
 fresh "$RUNS/vocabulary/summary_low_budget.json" && { log "vocabulary summarize_low"; "$PY" -m glassbox_roar.vocabulary summarize_low "$RUNS" --out "$RUNS/vocabulary"; }
 
 # ---- figures -----------------------------------------------------------------------------------------
-F=$RUN/figures; mkdir -p "$F"
-log "keep-and-retrain figures"
-"$PY" -m glassbox_roar.figures "$S/summary.json" --out "$F"                       # budget, leakage control, value swap
-"$PY" scripts/oct28_figs.py --summary "$S/summary.json" --out "$RUN/figures_oct28" --tests "$S/conservative_tests.json"
-"$PY" scripts/oct28_figs.py --summary "$S/lgbm_figure_summary.json" --out "$RUN/figures_oct28_lgbm" --student LightGBM --tests "$S/conservative_tests_lgbm.json"
-log "attribution agreement figure";  "$PY" -m glassbox_roar.agreement plot "$RUN"
-log "missed mechanism figures";      "$PY" -m glassbox_roar.misses plot "$RUN" --cutoff 0.3
-log "misleading feature figure";     "$PY" -m glassbox_roar.misleading plot "$RUN" --cutoff 0.3 --out "$F/misses"
-log "occlusion figure";              "$PY" scripts/occlusion_figure.py "$S/occlusion_fold01.json" "$F"
-log "vocabulary figures"
-for step in plot plot_refs plot_scaled plot_scaled_low plot_scaled_selectors plot_scaled_selectors_paired; do
-  "$PY" -m glassbox_roar.vocabulary $step "$RUNS"
+# Everything lands in $RUNS/main/figures_pub (LightGBM-student versions in figures_pub/figures_pub_lgbm):
+# the keep-and-retrain figures (display count, fixed budget, with/without random, paired differences), the
+# vocabulary figure as fig6_vocabulary_refs, and the two difference figures copied under their pub names
+# fig4_budget_display_diffs and fig5_budget_twenty_diff. Each figure is written as pdf, svg and png.
+P=$RUN/figures_pub; mkdir -p "$P/figures_pub_lgbm"
+log "keep-and-retrain figures -> $P"
+"$PY" scripts/oct28_figs.py --summary "$S/summary.json" --out "$P" --tests "$S/conservative_tests.json"
+"$PY" scripts/oct28_figs.py --summary "$S/lgbm_figure_summary.json" --out "$P/figures_pub_lgbm" --student LightGBM --tests "$S/conservative_tests_lgbm.json"
+log "vocabulary figure";  "$PY" -m glassbox_roar.vocabulary plot_refs "$RUNS" --out "$P/fig6_vocabulary_refs"
+for ext in pdf svg png; do
+  cp "$P/figure_budget_display_diffs.$ext" "$P/fig4_budget_display_diffs.$ext"
+  cp "$P/figure_budget_twenty_diffs.$ext" "$P/fig5_budget_twenty_diff.$ext"
 done
-# ---- pub figure labels ----------------------------------------------------------------------------------
-# Copies of the figures used in the pub under their pub names (all formats: pdf, svg, png).
-P=$RUN/figures_pub; mkdir -p "$P"
-log "pub figures -> $P"
-for pair in \
-  "$RUN/figures_oct28/figure_budget_display_diffs:fig4_budget_display_diffs" \
-  "$RUN/figures_oct28/figure_budget_twenty_diffs:fig5_budget_twenty_diff" \
-  "$F/figure_vocabulary_refs:fig6_vocabulary_refs"; do
-  src=${pair%%:*}; dst=${pair##*:}
-  for ext in pdf svg png; do cp "$src.$ext" "$P/$dst.$ext"; done
-done
-log "done: summaries in $S, figures in $F and $RUN/figures_oct28{,_lgbm}, pub-labeled copies in $P"
+
+# Supplementary figures (budget/leakage/value-swap originals, attribution agreement, misses, misleading,
+# occlusion, remaining vocabulary plots) are opt-in and go to $RUNS/main/figures: ALL_FIGURES=1 scripts/reproduce.sh
+if [ -n "${ALL_FIGURES:-}" ]; then
+  F=$RUN/figures; mkdir -p "$F"
+  log "supplementary figures -> $F"
+  "$PY" -m glassbox_roar.figures "$S/summary.json" --out "$F"
+  "$PY" -m glassbox_roar.agreement plot "$RUN"
+  "$PY" -m glassbox_roar.misses plot "$RUN" --cutoff 0.3
+  "$PY" -m glassbox_roar.misleading plot "$RUN" --cutoff 0.3 --out "$F/misses"
+  "$PY" scripts/occlusion_figure.py "$S/occlusion_fold01.json" "$F"
+  for step in plot plot_scaled plot_scaled_low plot_scaled_selectors plot_scaled_selectors_paired; do
+    "$PY" -m glassbox_roar.vocabulary $step "$RUNS"
+  done
+fi
+log "done: summaries in $S, figures in $P (LightGBM students in $P/figures_pub_lgbm)"
