@@ -227,6 +227,7 @@ def main() -> None:
     parser.add_argument("step", choices=("data", "plot"))
     parser.add_argument("run", type=Path)
     parser.add_argument("--cutoff", type=float, default=0.1)
+    parser.add_argument("--out", type=Path, help="figure directory for `plot` (default <run>/figures/misses)")
     args = parser.parse_args()
     path = data_path(args.run, args.cutoff)
     if args.step == "data":
@@ -242,7 +243,7 @@ def main() -> None:
 
     matplotlib.use("Agg")
     apc.mpl.setup()
-    out = args.run / "figures" / "misses"
+    out = args.out or args.run / "figures" / "misses"
     out.mkdir(parents=True, exist_ok=True)
     d = json.loads(path.read_text())
     for key in cohorts(args.cutoff):

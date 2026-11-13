@@ -90,8 +90,19 @@ protein family), keyed `feature_names` and `head_info` in `configs/default.yaml`
 Outputs: `$RUNS/main/summary/*.json` (the ROAR table, LightGBM students, conservative tests, gap recovered,
 attribution agreement, missed and misleading features, reference vs delta, occlusion) and figures in
 `$RUNS/main/figures_pub/`: the keep-and-retrain figures (display count, fixed budget, with and without random,
-paired differences), their LightGBM-student versions in `figures_pub/figures_pub_lgbm/`, and the pub's labeled
-figures `fig4_budget_display_diffs` (a copy of `figure_budget_display_diffs`), `fig5_budget_twenty_diff` (a copy of
-`figure_budget_twenty_diffs`) and `fig6_vocabulary_refs`, each as PDF, SVG and PNG. `ALL_FIGURES=1` additionally
-writes the supplementary figures (budget, leakage control, value swap, explanation consensus, misses, misleading,
-occlusion, remaining vocabulary plots) to `$RUNS/main/figures/`.
+paired differences; LightGBM-student versions in `figures_pub/figures_pub_lgbm/`), the vocabulary figure, the
+missed-mechanism figures per cohort, explanation consensus and occlusion agreement, each as PDF, SVG and PNG.
+The pub's figures are also copied under their pub names:
+
+| pub name | source |
+|---|---|
+| `fig4_budget_display_diffs` | `figure_budget_display_diffs` |
+| `fig5_budget_twenty_diff` | `figure_budget_twenty_diffs` |
+| `fig6_vocabulary_refs` | `glassbox_roar.vocabulary plot_refs_all` (all-missense R²) |
+| `fig7_misses_clinvar_evee_hi` | `figure_misses_clinvar_evee_hi_c0p3` |
+| `fig8_misses_clinvar_evee_hi_heads` | `figure_misses_clinvar_evee_hi_c0p3_heads` |
+| `fig9_explanation_consensus` | `explanation_consensus` |
+| `fig10_occlusion_consensus` | `occlusion_consensus` |
+
+`ALL_FIGURES=1` additionally writes the supplementary figures (budget, leakage control, value swap, misleading
+features, remaining vocabulary plots) to `$RUNS/main/figures/`.
