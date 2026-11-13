@@ -101,8 +101,8 @@ The pub's figures are also copied under their pub names:
 | `fig6_vocabulary_refs` | `glassbox_roar.vocabulary plot_refs_all` (all-missense R²) |
 | `fig7_misses_clinvar_evee_hi` | `figure_misses_clinvar_evee_hi_c0p3` |
 | `fig8_misses_clinvar_evee_hi_heads` | `figure_misses_clinvar_evee_hi_c0p3_heads` |
-| `fig9_explanation_consensus` | `explanation_consensus` |
-| `fig10_occlusion_consensus` | `occlusion_consensus` |
+| `fig9_explanation_consensus` | `explanation_consensus_gb_lgbm` (glass box vs LightGBM overlap beyond chance) |
+| `fig10_occlusion` | `figure_occlusion` (`scripts/pilot_figures.py --occlusion-only --no-titles`) |
 
 `ALL_FIGURES=1` additionally writes the supplementary figures (budget, leakage control, value swap, misleading
 features, remaining vocabulary plots) to `$RUNS/main/figures/`.

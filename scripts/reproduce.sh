@@ -89,9 +89,9 @@ fresh "$RUNS/vocabulary/summary_low_budget.json" && { log "vocabulary summarize_
 # the keep-and-retrain figures (display count, fixed budget, with/without random, paired differences), the
 # vocabulary figure (all-missense R², as in the keep-and-retrain figures), the missed-mechanism figures,
 # explanation consensus and occlusion agreement. The pub's figures are copied under their pub names:
-#   fig4_budget_display_diffs   fig5_budget_twenty_diff        fig6_vocabulary_refs
+#   fig4_budget_display_diffs   fig5_budget_twenty_diff            fig6_vocabulary_refs
 #   fig7_misses_clinvar_evee_hi fig8_misses_clinvar_evee_hi_heads
-#   fig9_explanation_consensus  fig10_occlusion_consensus
+#   fig9_explanation_consensus  (explanation_consensus_gb_lgbm)    fig10_occlusion (figure_occlusion)
 # Each figure is written as pdf, svg and png.
 P=$RUN/figures_pub; mkdir -p "$P/figures_pub_lgbm"
 log "keep-and-retrain figures -> $P"
@@ -100,10 +100,11 @@ log "keep-and-retrain figures -> $P"
 log "vocabulary figure";        "$PY" -m glassbox_roar.vocabulary plot_refs_all "$RUNS" --out "$P/fig6_vocabulary_refs"
 log "missed mechanism figures"; "$PY" -m glassbox_roar.misses plot "$RUN" --cutoff 0.3 --out "$P"   # figure_misses_<cohort>_c0p3{,_heads}.*
 log "explanation consensus";    "$PY" -m glassbox_roar.agreement plot "$RUN" --out "$P"           # explanation_consensus{,_gb_lgbm}.*
-log "occlusion figure";         "$PY" scripts/occlusion_figure.py "$S/occlusion_fold01.json" "$P"  # occlusion_consensus.*
+log "occlusion figures";        "$PY" scripts/occlusion_figure.py "$S/occlusion_fold01.json" "$P"  # occlusion_consensus.*
+"$PY" scripts/pilot_figures.py --run "$RUN" --out "$P" --occlusion-only --no-titles                 # figure_occlusion.*
 for pair in figure_budget_display_diffs:fig4_budget_display_diffs figure_budget_twenty_diffs:fig5_budget_twenty_diff \
             figure_misses_clinvar_evee_hi_c0p3:fig7_misses_clinvar_evee_hi figure_misses_clinvar_evee_hi_c0p3_heads:fig8_misses_clinvar_evee_hi_heads \
-            explanation_consensus:fig9_explanation_consensus occlusion_consensus:fig10_occlusion_consensus; do
+            explanation_consensus_gb_lgbm:fig9_explanation_consensus figure_occlusion:fig10_occlusion; do
   for ext in pdf svg png; do cp "$P/${pair%%:*}.$ext" "$P/${pair##*:}.$ext"; done
 done
 

@@ -24,6 +24,8 @@ parser.add_argument("--out", type=Path, default=None)
 parser.add_argument("--no-titles", action="store_true", help="panel letters only, no titles or footnote")
 parser.add_argument("--recolor", action="store_true",
                     help="occlusion figure: glass box amber, EVEE dragon, TreeSHAP aegean; EVEE-score bars all aegean")
+parser.add_argument("--occlusion-only", action="store_true",
+                    help="only figure_occlusion, which needs just <run>/summary/occlusion_fold01.json (e.g. the main run)")
 args = parser.parse_args()
 out = args.out or args.run / "figures"
 out.mkdir(parents=True, exist_ok=True)
@@ -67,6 +69,9 @@ if not args.no_titles: fig.supxlabel(f'fold 1, {occ["n"]:,} held-out missense va
          "in the same stratum; 95% gene-bootstrap CIs", x=0.0, ha="left", fontsize=apc.style_defaults.MONOSPACE_FONT_SIZE, color=apc.charcoal)
 apc.mpl.save_figure(str(out / "figure_occlusion"), size="full_wide", filetypes=["png", "svg", "pdf"], facecolor="white", bbox_inches="tight")
 plt.close(fig)
+if args.occlusion_only:
+    print("wrote", out / "figure_occlusion")
+    raise SystemExit(0)
 
 # ---- set operations --------------------------------------------------------------------------------
 m = json.loads((args.run / "fold_01" / "metrics.json").read_text())["arms"]
