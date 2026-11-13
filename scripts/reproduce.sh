@@ -93,7 +93,7 @@ P=$RUN/figures_pub; mkdir -p "$P/figures_pub_lgbm"
 log "keep-and-retrain figures -> $P"
 "$PY" scripts/oct28_figs.py --summary "$S/summary.json" --out "$P" --tests "$S/conservative_tests.json"
 "$PY" scripts/oct28_figs.py --summary "$S/lgbm_figure_summary.json" --out "$P/figures_pub_lgbm" --student LightGBM --tests "$S/conservative_tests_lgbm.json"
-log "vocabulary figure";  "$PY" -m glassbox_roar.vocabulary plot_refs "$RUNS" --out "$P/fig6_vocabulary_refs"
+log "vocabulary figure";  "$PY" -m glassbox_roar.vocabulary plot_refs_all "$RUNS" --out "$P/fig6_vocabulary_refs"
 for ext in pdf svg png; do
   cp "$P/figure_budget_display_diffs.$ext" "$P/fig4_budget_display_diffs.$ext"
   cp "$P/figure_budget_twenty_diffs.$ext" "$P/fig5_budget_twenty_diff.$ext"
