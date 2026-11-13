@@ -98,4 +98,15 @@ log "vocabulary figures"
 for step in plot plot_refs plot_scaled plot_scaled_low plot_scaled_selectors plot_scaled_selectors_paired; do
   "$PY" -m glassbox_roar.vocabulary $step "$RUNS"
 done
-log "done: summaries in $S, figures in $F and $RUN/figures_oct28{,_lgbm}"
+# ---- pub figure labels ----------------------------------------------------------------------------------
+# Copies of the figures used in the pub under their pub names (all formats: pdf, svg, png).
+P=$RUN/figures_pub; mkdir -p "$P"
+log "pub figures -> $P"
+for pair in \
+  "$RUN/figures_oct28/figure_budget_display_diffs:fig4_budget_display_diffs" \
+  "$RUN/figures_oct28/figure_budget_twenty_diffs:fig5_budget_twenty_diff" \
+  "$F/figure_vocabulary_refs:fig6_vocabulary_refs"; do
+  src=${pair%%:*}; dst=${pair##*:}
+  for ext in pdf svg png; do cp "$src.$ext" "$P/$dst.$ext"; done
+done
+log "done: summaries in $S, figures in $F and $RUN/figures_oct28{,_lgbm}, pub-labeled copies in $P"

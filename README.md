@@ -91,3 +91,6 @@ Outputs: `$RUNS/main/summary/*.json` (the ROAR table, LightGBM students, conserv
 attribution agreement, missed and misleading features, reference vs delta, occlusion) and figures in
 `$RUNS/main/figures/` (budget, leakage control, value swap, explanation consensus, misses, misleading,
 occlusion, vocabulary), `figures_oct28/` and `figures_oct28_lgbm/` (the restyled keep-and-retrain figures).
+`figures_pub/` holds copies of the pub's figures under their pub names: `fig4_budget_display_diffs`
+(`figures_oct28/figure_budget_display_diffs`), `fig5_budget_twenty_diff` (`figures_oct28/figure_budget_twenty_diffs`)
+and `fig6_vocabulary_refs` (`figures/figure_vocabulary_refs`), each as PDF, SVG and PNG.
