@@ -1,0 +1,63 @@
+# Relative paths resolve against `data_root`; `data_root` itself resolves against this file's
+# directory, or is overridden by the GLASSBOX_ROAR_DATA environment variable / --data-root.
+data_root: ../..
+data:
+  cohort: consequence/outputs/regional_delta_oof/prepared/cohort.parquet
+  features: evee-features-184-ref/outputs/prepared/regional_site_ref_deltas.npy
+  target: consequence-retrain/outputs/roar_evee_score_top10/targets/evee_probability.npy
+  feature_names: evee-features-184/outputs/prepared/feature_names.json   # head names (misses / misleading figures)
+  head_info: evee-features-184-ref-roar/outputs/rescue/heads.json        # head -> protein family / region info
+  n_units: 184          # columns [0, n_units) are deltas, [n_units, 2*n_units) the matching refs
+  n_regional: 92        # first n_regional units of each block are regional heads, the rest site heads
+  validation_buckets: 15
+model:
+  hidden_size: 768
+  n_layers: 5
+  dropout: 0.20
+  # How the otherwise bias-free glass box gets an intercept. Without one, a centred input with few
+  # kept heads is ~0 and the logit is pinned near 0.
+  #   input: append a constant 1 input that is never masked (acts as a first-layer bias)
+  #   head:  a bias on the output layer only, so logit = sum(grad * x) + b exactly (default)
+  #   none:  fully bias-free
+  intercept: head
+train:
+  learning_rate: 7.0e-5
+  weight_decay: 1.0e-4
+  batch_size: 1024
+  max_epochs: 60
+  grad_clip: 5.0
+  early_stop_start: 20
+  patience: 8
+  min_delta: 1.0e-5
+  seed: 45              # per-fold seed is seed + 1000 * (fold - 1)
+  replicate_seed_stride: 500   # replicate r adds 500 * (r - 1)
+label_selectors:       # glass boxes trained on labels other than EVEE's score, used only to rank heads
+  epochs: 10
+  dropout: 0.10
+  seed: {clinvar: 42, missense: 42}
+  seed_stride: {clinvar: 1000, missense: 2000}   # per-fold seed = seed + stride * (fold - 1)
+selection:
+  top_k: 10
+  regional_threshold: 0.2
+  site_threshold: 0.1
+  random_seed: 20260923  # random selector: per-row seed = random_seed + 1e7 * fold + row
+lightgbm:               # used only to rank heads by TreeSHAP; trained on raw features
+  seed: 44              # per-fold seed = seed + (fold - 1)
+  rounds: 300
+  early_stopping: 30
+  params: {objective: regression_l2, metric: l2, learning_rate: 0.05, num_leaves: 31,
+           min_data_in_leaf: 200, max_bin: 127, num_threads: 8}
+evaluate:
+  bootstrap: 1000
+  bootstrap_seed: 42
+  valueswap_seed: 7      # per-fold seed = valueswap_seed + fold
+experiment:
+  folds: [1, 2, 3, 4, 5]
+  gpu_jobs: 5
+  value_arms: [evee, glassbox_matched, glassbox_fixed, glassbox_pooled, treeshap_matched, treeshap_fixed,
+               treeshap_pooled, clinvar_matched, clinvar_fixed, clinvar_pooled, missense_matched,
+               missense_fixed, missense_pooled, delta_fixed, delta_pooled, zscore_matched, random_matched,
+               random_fixed]
+  maskonly_arms: [evee, delta_fixed, zscore_matched, glassbox_matched, glassbox_fixed, treeshap_matched,
+                  treeshap_fixed, clinvar_matched, clinvar_fixed, missense_matched, missense_fixed]
+  replicate_arms: [full, evee, glassbox_matched, glassbox_fixed, treeshap_matched, treeshap_fixed]
