@@ -6,7 +6,7 @@
 #   scripts/reproduce.sh train      # retrain everything (5 folds, ~100 GPU-hours), then figures
 #
 # Environment (all optional):
-#   PY        python with the package installed       (default .venv/bin/python; `uv venv && uv pip install -e .`)
+#   PY        python with the package installed       (default .venv/bin/python; `uv sync` installs the locked versions)
 #   DATA      data root; sets GLASSBOX_ROAR_DATA       (default ../.. i.e. the sibling-repo layout, see configs/default.yaml)
 #   RUNS      directory holding main/ and vocabulary/  (default runs)
 #   ZENODO    Zenodo record id for `download`
@@ -51,6 +51,8 @@ if [ "$STAGE" = download ]; then
   }
   log "record $ZENODO -> $DL"; fetch "$ZENODO" "$DL"
   for f in "$DL"/runs*.tar*; do log "unpack $f"; tar -xf "$f" -C "$RUNS"; done
+  # the authors' summaries, for comparison; kept out of main/summary so the figure stage still recomputes them
+  for f in "$DL"/reference_summary*.tar*; do log "unpack $f"; tar -xf "$f" -C "$RUNS"; done
   for f in "$DL"/data*.tar*; do
     case "$f" in */data_evee_features*) [ -n "${FROM_EVEE:-}" ] && continue ;; esac
     log "unpack $f"; tar -xf "$f" -C "$GLASSBOX_ROAR_DATA"

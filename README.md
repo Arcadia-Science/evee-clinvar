@@ -1,7 +1,9 @@
-# glassbox-roar
+# evee-clinvar
 
-Minimal, self-contained reproduction of the keep-and-retrain (ROAR) results in
-*Improving the faithfulness of EVEE feature interpretations for ClinVar pathogenicity prediction*.
+Code for the pub *Improving the faithfulness of EVEE feature interpretations for ClinVar pathogenicity
+prediction* (https://thestacks.org/publications/follow-up-evee-clinvar): a minimal, self-contained
+reproduction of its keep-and-retrain (ROAR) results and figures. The Python package and command-line tool are
+named `glassbox-roar`.
 
 - **Glass box**: a bias-free residual MLP (768 wide, 1 input projection + 4 normalized residual
   blocks, PReLU, detached layer norm, dropout 0.2), formerly "V209". Its logit equals
@@ -37,24 +39,33 @@ Paths are set in `configs/default.yaml` relative to `data_root`. The data root c
 
 ## Usage
 ```
-uv venv && uv pip install -e '.[test]'
-glassbox-roar train    --config configs/default.yaml --fold 1 --arm full --out runs/centered
-glassbox-roar train    --config configs/default.yaml --fold 1 --arm evee --out runs/centered
-glassbox-roar evaluate --config configs/default.yaml --fold 1 --out runs/centered
-pytest
+uv sync --extra test   # installs the exact versions pinned in uv.lock into .venv
+uv run glassbox-roar train    --config configs/default.yaml --fold 1 --arm full --out runs/centered
+uv run glassbox-roar train    --config configs/default.yaml --fold 1 --arm evee --out runs/centered
+uv run glassbox-roar evaluate --config configs/default.yaml --fold 1 --out runs/centered
+uv run pytest
 ```
+
+Tested on Ubuntu 24.04 (glibc 2.39), Python 3.12 (`.python-version`), torch 2.14.1 with CUDA 13.0, on one NVIDIA
+A10G (24 GB). The published runs were trained on this setup.
 Training resumes from `state.pt`. Outputs go to `runs/<name>/fold_XX/`:
 - `normalizer.npz`;
 - `<arm>/{raw,calibrated}.pt` and `<arm>/complete.json`;
 - `metrics.json`, with R² / MSE against EVEE on held-out missense and ClinVar AUROC on labeled held-out
   missense, each with gene-bootstrap 95% CIs.
 
-## Reference (uncentred inputs, fold 1)
+## Reference (fold 1, `configs/default.yaml`)
+`metrics.json` from the commands above should match the published run:
+
 | arm | R² | AUROC |
 |---|---|---|
-| full | 0.724 | 0.948 |
-| evee | 0.591 | 0.915 |
+| full | 0.734 | 0.948 |
+| evee | 0.596 | 0.917 |
 | EVEE score | — | 0.970 |
+
+GPU training is not bit-for-bit deterministic (`torch.use_deterministic_algorithms` is not set). Retraining
+fold 1 with a second seed moved R² by up to 0.002 and AUROC by less than 0.001, so expect agreement to within
+about ±0.005 R² and ±0.002 AUROC.
 
 ## Reproducing the pub's figures
 
@@ -65,6 +76,13 @@ scripts/reproduce.sh download   # ZENODO=<record> fetches data + pretrained runs
 scripts/reproduce.sh figures    # (default) summaries and figures from the pretrained runs; one fold of GPU work (~15 min)
 scripts/reproduce.sh train      # retrain everything first (5 folds, ~100 GPU-hours), then figures
 ```
+
+The Zenodo bundle holds `data.tar.zst`, `data_evee_features.tar.zst`, `runs.tar.zst` and `reference_summary.tar.zst`,
+with SHA-256 checksums in `MANIFEST.sha256`; `download` also checks each file against Zenodo's md5. The
+`reference_summary` archive unpacks to `$RUNS/reference_summary/` and holds the authors' `summary/*.json` and
+`*.md`. The figure stage recomputes `$RUNS/main/summary/` from the pretrained runs, so compare the two
+directories: numbers that come straight from the shipped predictions should match exactly, and the one-fold GPU
+steps should match within the tolerance given above.
 
 Environment: `PY` (python with the package installed; default `.venv/bin/python`), `DATA` (data root, see the
 table above; default the sibling-repo layout in `configs/default.yaml`), `RUNS` (directory holding `main/`

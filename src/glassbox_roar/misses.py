@@ -55,11 +55,11 @@ def data_path(run: Path, cut: float) -> Path:
 
 def compute(run: Path, cut: float) -> dict:
     import pandas as pd
-    import yaml
+    from .config import load_config
 
     from .selection import config_display_mask, unpack
 
-    config = yaml.safe_load((run / "config.resolved.yaml").read_text())
+    config = load_config(run / "config.resolved.yaml")
     paths, n_units, n_regional = config["data"], config["data"]["n_units"], config["data"]["n_regional"]
     root = Path(config["data_root"])
     cohort = pd.read_parquet(paths["cohort"], columns=["gene_name", "label_binary", "consequence_class",

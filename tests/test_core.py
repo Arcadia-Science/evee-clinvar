@@ -101,3 +101,27 @@ def test_each_budget_uses_its_own_reference():
     assert reference(MASK_ONLY_PREFIX + "treeshap_pooled") == MASK_ONLY_PREFIX + "delta_pooled"
     for ref_arm in ("full", "evee", "delta_fixed", "delta_pooled"):
         assert reference(ref_arm) is None and reference(MASK_ONLY_PREFIX + ref_arm) is None
+
+
+def test_resolved_config_follows_data_root_override(tmp_path, monkeypatch):
+    """An old absolute config.resolved.yaml and a new portable one both honour $GLASSBOX_ROAR_DATA."""
+    import yaml
+    from glassbox_roar.config import DATA_ENV, load_config, portable
+    old_root, new_root = tmp_path / "authors", tmp_path / "mine"
+    absolute = {"data_root": str(old_root),
+                "data": {"cohort": str(old_root / "a/cohort.parquet"), "features": str(old_root / "b/x.npy"),
+                         "target": "c/t.npy", "feature_names": "d/names.json"}}
+    path = tmp_path / "config.resolved.yaml"
+    path.write_text(yaml.safe_dump(absolute))
+    monkeypatch.setenv(DATA_ENV, str(new_root))
+    config = load_config(path)
+    assert config["data_root"] == str(new_root)
+    assert config["data"]["cohort"] == str(new_root / "a/cohort.parquet")
+    assert config["data"]["features"] == str(new_root / "b/x.npy")
+    assert config["data"]["target"] == str(new_root / "c/t.npy")
+    written = portable(config)
+    assert written["data"]["cohort"] == "a/cohort.parquet" and config["data"]["cohort"].startswith(str(new_root))
+    monkeypatch.delenv(DATA_ENV)
+    path.write_text(yaml.safe_dump(written))
+    assert load_config(path)["data"]["features"] == str(new_root / "b/x.npy")
+    assert load_config(path, data_root=old_root)["data"]["features"] == str(old_root / "b/x.npy")

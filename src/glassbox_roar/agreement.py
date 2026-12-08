@@ -49,7 +49,7 @@ def expected_gradients(model, x, references, n_samples: int, rng: np.random.Gene
 def compute(run: Path, fold: int, n_variants: int, n_references: int, n_samples: int, seed: int) -> dict:
     import pandas as pd
     import torch
-    import yaml
+    from .config import load_config
 
     from .attribution import glassbox_scorer, units
     from .cli import device, load_model
@@ -59,7 +59,7 @@ def compute(run: Path, fold: int, n_variants: int, n_references: int, n_samples:
     from .trees import treeshap_scorer
 
     rng = np.random.default_rng(seed)
-    config = yaml.safe_load((run / "config.resolved.yaml").read_text())
+    config = load_config(run / "config.resolved.yaml")
     paths, n_units = config["data"], config["data"]["n_units"]
     cohort = pd.read_parquet(paths["cohort"], columns=["gene_group", "label_binary", "consequence_class",
                                                         "outer_fold", "inner_bucket"])

@@ -1,11 +1,11 @@
 """Occlusion agreement figure: how well each per-variant head ranking matches occlusion on the glass box.
 
     PYTHONPATH=src .venv/bin/python scripts/occlusion_figure.py \
-        ../evee-features-184-ref-roar/outputs/summary/occlusion_glassbox_all.json runs/main/figures_nov9
+        runs/main/summary/occlusion_fold01.json runs/main/figures_pub
 
-Reads the output of evee-features-184-ref-roar/occlusion_glassbox.py --all (every held-out missense variant,
-all five folds): each head is reset to the masking baseline on the full glass box and heads are ranked by
-|change in logit|, 10 regional + 10 site. Bars are the overlap with each other ranking (out of 20) beyond
+Reads the output of `python -m glassbox_roar.occlusion` (as run by scripts/reproduce.sh): each head is reset to
+the masking baseline on the full glass box and heads are ranked by |change in logit|, 10 regional + 10 site.
+The older two-baseline format from the pre-centring analysis is still accepted. Bars are the overlap with each other ranking (out of 20) beyond
 chance (each variant paired with a random other variant in the same stratum), with 95% gene-bootstrap CIs.
 Same layout as explanation_consensus_gb_lgbm (glassbox_roar.agreement.plot).
 """
@@ -27,7 +27,7 @@ pairs = json.loads(src.read_text())["pairs"]
 SERIES = [("glassbox_fixed", "Glass box exact gradient × input", apc.aegean),
           ("delta_fixed", "EVEE |Δ| ranking", apc.seaweed),
           ("treeshap_fixed", "LightGBM TreeSHAP", apc.rose)]
-if "grad_x_baseline" in pairs:  # legacy evee-features-184-ref-roar output (uncentred model, two baselines)
+if "grad_x_baseline" in pairs:  # legacy pre-centring output (uncentred model, two baselines)
     SERIES = [("grad_x_baseline", "Glass box gradient × (input − baseline)", apc.aegean),
               ("exact", "Glass box exact gradient × input", apc.amber),
               ("evee_delta", "EVEE |Δ| ranking", apc.seaweed),

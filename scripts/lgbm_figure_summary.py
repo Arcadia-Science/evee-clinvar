@@ -1,6 +1,6 @@
 """Summarize the LightGBM keep-and-retrain students in the format figures.py reads.
 
-    PYTHONPATH=src .venv/bin/python scripts/lgbm_figure_summary.py --run ../glassbox-roar/runs/main \
+    PYTHONPATH=src .venv/bin/python scripts/lgbm_figure_summary.py --run runs/main \
         --out runs/main/summary/lgbm_figure_summary.json
 
 Runs the glass box summarizer (`summary.summarize`) on `fold_XX/lgbm_students/<arm>.npy`. This gives pooled

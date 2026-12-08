@@ -1,9 +1,9 @@
 """Is the information the display misses carried by heads' reference values or by their changes?
 
-    PYTHONPATH=src .venv/bin/python scripts/ref_vs_delta_misses.py --run ../glassbox-roar/runs/main \
+    PYTHONPATH=src .venv/bin/python scripts/ref_vs_delta_misses.py --run runs/main \
         --out runs/main/summary/ref_vs_delta_misses.json
 
-Rerun of evee-features-184-ref-roar/ref_vs_delta_misses.py on the current run, with the same cohort as
+Rerun of an earlier analysis (not in this repo) on the current run, with the same cohort as
 `misses.py` (cohort clinvar_evee_hi at cutoff 0.3) and the same protein families as the miss figure.
 Cohort: held-out ClinVar pathogenic / likely pathogenic missense variants with EVEE score >= 0.7.
 Groups: miss = display student < 0.3; hit = display student >= 0.5. All rows are used (no subsampling).
@@ -27,7 +27,7 @@ from pathlib import Path
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
-import yaml
+from glassbox_roar.config import load_config
 
 from glassbox_roar.misses import FAMILIES, FEATURE_NAMES, HEAD_INFO, family
 from glassbox_roar.selection import config_display_mask
@@ -39,7 +39,7 @@ parser.add_argument("--run", type=Path, required=True)
 parser.add_argument("--out", type=Path, required=True)
 args = parser.parse_args()
 
-config = yaml.safe_load((args.run / "config.resolved.yaml").read_text())
+config = load_config(args.run / "config.resolved.yaml")
 data = config["data"]
 NU, NR = data["n_units"], data["n_regional"]
 root = Path(config["data_root"])

@@ -8,6 +8,7 @@ import pandas as pd
 import yaml
 from sklearn.metrics import roc_auc_score
 
+from glassbox_roar.config import DATA_ENV
 from glassbox_roar.evaluate import GeneBootstrap, auroc_draws, r2_draws
 from glassbox_roar.selection import budget_mask
 
@@ -30,7 +31,8 @@ def test_budgets():
     assert budget_mask("pooled", scores, display, 3, 1)[0].tolist() == [False, True, True, False, False, False]
 
 
-def test_pipeline_end_to_end(tmp_path):
+def test_pipeline_end_to_end(tmp_path, monkeypatch):
+    monkeypatch.delenv(DATA_ENV, raising=False)  # an exported real data root would override the synthetic one
     rng = np.random.default_rng(0)
     n, n_units = 4000, 6
     features = rng.normal(0, 0.2, (n, 2 * n_units)).astype(np.float32)

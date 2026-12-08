@@ -19,7 +19,7 @@ from pathlib import Path
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
-import yaml
+from glassbox_roar.config import load_config
 
 from glassbox_roar.misses import family
 
@@ -30,7 +30,7 @@ p.add_argument("--vocab", type=Path, required=True)
 p.add_argument("--out", type=Path, required=True)
 a = p.parse_args()
 
-config = yaml.safe_load((a.run / "config.resolved.yaml").read_text())
+config = load_config(a.run / "config.resolved.yaml")
 d = config["data"]
 NU, NR = d["n_units"], d["n_regional"]
 cohort = pd.read_parquet(d["cohort"], columns=["gene_name", "label_binary", "consequence_class", "outer_fold"])

@@ -10,7 +10,7 @@ site) and the mask is compared with the saved fixed-budget masks of the glass bo
 2 * top_k; the null pairs each variant with a random other variant in the same stratum, and the
 excess over the null carries a 95% gene-bootstrap interval.
 
-Port of evee-features-184-ref-roar/occlusion_glassbox.py. There, the model took scaled but uncentred
+Port of an earlier occlusion analysis (not in this repo). There, the model took scaled but uncentred
 inputs, so exact contributions (from zero) and occlusion (to the reference mean) used different
 baselines; here they share one.
 """

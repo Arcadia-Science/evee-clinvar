@@ -1,6 +1,6 @@
 """Gap recovered: how much of the R² / AUROC gap between Random and all 184 heads each selection keeps.
 
-    PYTHONPATH=src .venv/bin/python scripts/gap_recovered.py --run ../glassbox-roar/runs/main \
+    PYTHONPATH=src .venv/bin/python scripts/gap_recovered.py --run runs/main \
         --out runs/main/summary/gap_recovered.json
 
 gap recovered = (arm - random) / (all heads - random), per budget, for the glass box students (or the LightGBM

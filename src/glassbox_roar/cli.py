@@ -23,7 +23,7 @@ import numpy as np
 import torch
 import yaml
 
-from .config import load_config
+from .config import load_config, portable
 from .data import load_dataset, test_rows, training_rows
 from .model import build_model
 from .normalize import Normalizer, fit_normalizer
@@ -267,7 +267,7 @@ def main(argv: list[str] | None = None) -> None:
         return
     config = load_config(args.config, args.data_root)
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "config.resolved.yaml").write_text(yaml.safe_dump(config, sort_keys=False))
+    (args.out / "config.resolved.yaml").write_text(yaml.safe_dump(portable(config), sort_keys=False))
     COMMANDS[args.command](args, config, load_dataset(config))
 
 

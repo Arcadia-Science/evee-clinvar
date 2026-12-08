@@ -22,13 +22,14 @@ def top(s):
 
 
 def compute(run, fold, n, seed, budget="top10"):
-    import pandas as pd, yaml
+    import pandas as pd
+    from glassbox_roar.config import load_config
     from glassbox_roar.attribution import glassbox_scorer
     from glassbox_roar.cli import device, load_model
     from glassbox_roar.normalize import Normalizer
     from glassbox_roar.trees import treeshap_scorer
     rng = np.random.default_rng(seed)
-    config = yaml.safe_load((run / "config.resolved.yaml").read_text()); paths = config["data"]
+    config = load_config(run / "config.resolved.yaml"); paths = config["data"]
     cohort = pd.read_parquet(paths["cohort"], columns=["gene_name", "label_binary", "consequence_class", "outer_fold"])
     features = np.load(paths["features"], mmap_mode="r"); target = np.load(paths["target"])
     held = np.flatnonzero((cohort["outer_fold"].to_numpy() == fold - 1) & (cohort["consequence_class"].to_numpy() == "Missense"))

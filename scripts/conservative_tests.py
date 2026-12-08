@@ -4,7 +4,7 @@
     PYTHONPATH=src .venv/bin/python scripts/conservative_tests.py runs/main/summary/conservative_tests_lgbm.json \
         --summary runs/main/summary/lgbm_figure_summary.json --preds lgbm_students
 
-Reads the summary JSON and the fold predictions under --run (default runs/main). Writes the JSON and prints a markdown table; see conservative_tests.md.
+Reads the summary JSON and the fold predictions under --run (default runs/main). Writes the JSON and prints a markdown table.
 Tests, per selector vs EVEE's displayed heads (and vs |delta| at the fixed budget):
   A. percentile bootstrap p from the 1000 shared gene draws (floor 2/1000), Holm-corrected
   B. fold-level paired t-test over the 5 gene-disjoint folds, and the sign count (Wilcoxon n=5 min p = .0625)
