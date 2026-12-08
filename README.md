@@ -74,15 +74,16 @@ zero for unselected heads so the baseline is unchanged. The matrix is `data_dist
 `scripts/prepare_from_evee.py --distance` from the EVEE release. Students reuse the main run's masks and
 normalizer:
 ```
-for fold in 1 2 3 4 5; do for arm in evee missense_matched; do
+for fold in 1 2 3 4 5; do for arm in full treeshap_matched glassbox_matched clinvar_matched missense_matched evee; do
   uv run glassbox-roar train --config configs/distance.yaml --out runs/distance --masks-from runs/main --fold $fold --arm $arm
 done; uv run glassbox-roar evaluate --config configs/distance.yaml --out runs/distance --masks-from runs/main --fold $fold; done
 ```
 Pooled over the five folds (2,463,049 held-out missense variants), distance raised R² from 0.590 to 0.605 for the
 display student and from 0.596 to 0.610 for the missense-selected student (AUROC +0.002 for both); missense stayed
-ahead of the display in every fold. On fold 1, all six students (`full`, `treeshap_matched`, `glassbox_matched`,
-`clinvar_matched`, `missense_matched`, `evee`; train each with `--arm`) improved (R² +0.007 to +0.017, AUROC
-+0.001 to +0.003) and kept the same ranking. Reference outputs are in Zenodo's `reference_summary/distance/`.
+ahead of the display in every fold. Across all six students (`full`, `treeshap_matched`, `glassbox_matched`,
+`clinvar_matched`, `missense_matched`, `evee`; train each with `--arm`), distance raised pooled R² by 0.008 (full)
+to 0.015 (display) and AUROC by up to 0.002 (unchanged for `full`), and the ranking of the six was the same with
+and without distance in every fold. Reference outputs are in Zenodo's `reference_summary/distance/`.
 
 ## Reproducing the pub's figures
 
