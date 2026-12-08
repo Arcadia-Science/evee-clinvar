@@ -31,7 +31,7 @@ Paths are set in `configs/default.yaml` relative to `data_root`. The data root c
 
 | key | file | contents |
 |---|---|---|
-| `cohort` | `cohort.parquet` | `gene_group`, `consequence_class`, `label_binary`, `outer_fold` (5 gene-disjoint folds), `inner_bucket` (0–99 per-gene hash; < 15 = validation) |
+| `cohort` | `cohort.parquet` | `gene_group` (fold and bootstrap unit), `gene_name` (display only, for misses and misleading), `consequence_class`, `label_binary`, `outer_fold` (5 gene-disjoint folds), `inner_bucket` (0–99 per-gene hash; < 15 = validation) |
 | `features` | `regional_site_ref_deltas.npy` | float32 (4,247,870 × 368) |
 | `target` | `evee_probability.npy` | EVEE probability per row |
 

@@ -16,9 +16,12 @@ class VmapPReLU(nn.PReLU):
         self._cached_slope: float | None = None
 
     def train(self, mode: bool = True):
-        if mode:
-            self._cached_slope = None
+        self._cached_slope = None  # any mode switch may follow a weight change
         return super().train(mode)
+
+    def _load_from_state_dict(self, *args, **kwargs):
+        self._cached_slope = None  # load_state_dict() can change the slope while staying in eval mode
+        super()._load_from_state_dict(*args, **kwargs)
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
         if self.training:

@@ -12,10 +12,11 @@ from .selection import ARMS, MASK_ONLY_PREFIX
 
 
 def reference(arm: str) -> str | None:
-    """Each selected arm is compared with EVEE's ranking at the same budget."""
-    if arm.removeprefix(MASK_ONLY_PREFIX) in ("full", "evee", "delta_fixed"):
+    """Each selected arm is compared with EVEE's ranking at the same budget: the display (evee) at the
+    matched budget, the |Δ| ranking (delta_fixed, delta_pooled) at the fixed and pooled budgets."""
+    if arm.removeprefix(MASK_ONLY_PREFIX) in ("full", "evee", "delta_fixed", "delta_pooled"):
         return None
-    ref = "delta_fixed" if arm.endswith("_fixed") else "evee"
+    ref = next((f"delta_{b}" for b in ("fixed", "pooled") if arm.endswith(f"_{b}")), "evee")
     return MASK_ONLY_PREFIX + ref if arm.startswith(MASK_ONLY_PREFIX) else ref
 
 

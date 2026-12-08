@@ -42,7 +42,6 @@ def occlusion(model, x, n_units: int):
 
 
 def main() -> None:
-    import pandas as pd
     import torch
 
     from .attribution import units
@@ -67,7 +66,7 @@ def main() -> None:
     config = load_config(args.run / "config.resolved.yaml")
     n_units, n_regional, top_k = config["data"]["n_units"], config["data"]["n_regional"], config["selection"]["top_k"]
     data = load_dataset(config)
-    genes = pd.read_parquet(config["data"]["cohort"], columns=["gene_name"])["gene_name"].to_numpy().astype(str)
+    genes = data.cohort["gene_group"].to_numpy().astype(str)  # bootstrap unit = fold unit
     labels = data.cohort["label_binary"].to_numpy()
     rng = np.random.default_rng(args.seed)
     rows = test_rows(data, args.fold)

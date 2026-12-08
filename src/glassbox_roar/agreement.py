@@ -11,7 +11,7 @@ Methods, as per-unit scores over the 184 head units (delta + reference terms):
 Each method's top 10 units by |score| form its list. A variant has a stable explanation when at least
 5 units appear in the lists of at least 3 of the 4 methods. The glass box vs TreeSHAP comparison
 reports overlap beyond chance: observed overlap minus the overlap when each glass-box list is paired
-with the TreeSHAP list of a random other variant in the same stratum. 95% CIs resample genes.
+with the TreeSHAP list of a random other variant in the same stratum. 95% CIs resample gene groups (the fold unit).
 """
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def compute(run: Path, fold: int, n_variants: int, n_references: int, n_samples:
     rng = np.random.default_rng(seed)
     config = yaml.safe_load((run / "config.resolved.yaml").read_text())
     paths, n_units = config["data"], config["data"]["n_units"]
-    cohort = pd.read_parquet(paths["cohort"], columns=["gene_name", "label_binary", "consequence_class",
+    cohort = pd.read_parquet(paths["cohort"], columns=["gene_group", "label_binary", "consequence_class",
                                                         "outer_fold", "inner_bucket"])
     features = np.load(paths["features"], mmap_mode="r")
     target = np.load(paths["target"])
@@ -104,7 +104,7 @@ def compute(run: Path, fold: int, n_variants: int, n_references: int, n_samples:
     pairwise = np.mean([(a & b).sum(1) for a, b in itertools.combinations(lists, 2)], axis=0)
     overlap = (lists[0] & lists[3]).sum(1)
     labels = cohort["label_binary"].to_numpy()[rows]
-    genes = cohort["gene_name"].to_numpy()[rows].astype(str)
+    genes = cohort["gene_group"].to_numpy()[rows].astype(str)  # same unit as the folds
     strata = {"evee": np.clip((target[rows] * 5).astype(int), 0, 4),
               "group": np.where(labels == 1, 2, np.where(labels == 0, 0, 1))}
     levels = {"evee": EVEE_BINS, "group": GROUPS}

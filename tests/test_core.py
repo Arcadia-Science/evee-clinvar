@@ -74,3 +74,30 @@ def test_donor_fill_keeps_selected_and_copies_donor():
     out = donor_fill(own, mask, donor)
     keep = np.concatenate([mask, mask], 1)
     assert np.allclose(out[keep], own[keep]) and np.allclose(out[~keep], donor[~keep])
+
+
+def test_prelu_slope_refreshes_after_load_state_dict():
+    """Loading new weights into a model already used in eval mode must not keep the old cached slope."""
+    from glassbox_roar.model import VmapPReLU
+    torch.manual_seed(0)
+    a, b = GlassBox(8, hidden_size=16, n_layers=3, dropout=0.0), GlassBox(8, hidden_size=16, n_layers=3, dropout=0.0)
+    with torch.no_grad():
+        for m in b.modules():
+            if isinstance(m, VmapPReLU):
+                m.weight.fill_(0.5)
+    x = torch.randn(32, 8)
+    a.eval(); a(x)  # populates the cache with a's slopes
+    a.load_state_dict(b.state_dict())
+    a.eval(); b.eval()
+    torch.testing.assert_close(a(x), b(x))
+
+
+def test_each_budget_uses_its_own_reference():
+    from glassbox_roar.selection import MASK_ONLY_PREFIX
+    from glassbox_roar.summary import reference
+    assert reference("glassbox_matched") == "evee"
+    assert reference("glassbox_fixed") == "delta_fixed"
+    assert reference("glassbox_pooled") == "delta_pooled"
+    assert reference(MASK_ONLY_PREFIX + "treeshap_pooled") == MASK_ONLY_PREFIX + "delta_pooled"
+    for ref_arm in ("full", "evee", "delta_fixed", "delta_pooled"):
+        assert reference(ref_arm) is None and reference(MASK_ONLY_PREFIX + ref_arm) is None

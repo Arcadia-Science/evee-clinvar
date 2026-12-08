@@ -64,7 +64,7 @@ def compute(run: Path, cut: float, batch: int = 4096) -> dict:
     cohorts = {"clinvar_evee_hi": (lambda r: (labels[r] == 1) & (target[r] >= 1 - cut), lambda p: p < cut, -1),
                "benign_false_alarm": (lambda r: (labels[r] == 0) & (target[r] <= cut), lambda p: p >= 1 - cut, +1)}
     tally = {k: {"error": np.zeros((3, n_units)), "ok": np.zeros((3, n_units)), "n": {"error": 0, "ok": 0},
-                 "logit": {"error": [], "ok": []}, "bias": []} for k in cohorts}
+                 "logit": {"error": [], "ok": []}, "displayed": {"error": [], "ok": []}, "bias": []} for k in cohorts}
     max_mismatch = 0.0
     for fold_dir in sorted(run.glob("fold_*")):
         fold = int(fold_dir.name.split("_")[1])
@@ -99,6 +99,9 @@ def compute(run: Path, cut: float, batch: int = 4096) -> dict:
                     t[2] += np.where(wrong, cc, 0).sum(0)
                     tally[key]["n"][name] += int(pick.sum())
                     tally[key]["logit"][name].append(logits.numpy()[pick])
+                    # Displayed total per variant, against its own fold's bias: sum of displayed contributions
+                    # (= logit - that fold's head bias; excludes an input intercept column).
+                    tally[key]["displayed"][name].append(c[pick].sum(1))
     result = {"cutoff": cut, "arm": ARM, "max_prob_mismatch": max_mismatch, "n_units": n_units}
     for key, t in tally.items():
         per_unit = []
@@ -112,8 +115,11 @@ def compute(run: Path, cut: float, batch: int = 4096) -> dict:
                              "wrong_share": wrong / shown if shown else None}
             per_unit.append(row)
         logit = {name: np.concatenate(t["logit"][name]) if t["logit"][name] else np.zeros(0) for name in ("error", "ok")}
+        shown = {name: np.concatenate(t["displayed"][name]) if t["displayed"][name] else np.zeros(0)
+                 for name in ("error", "ok")}
         result[key] = {"n": t["n"], "head_bias": float(np.mean(t["bias"])),
                        "mean_logit": {name: float(v.mean()) if len(v) else None for name, v in logit.items()},
+                       "mean_displayed": {name: float(v.mean()) if len(v) else None for name, v in shown.items()},
                        "total_wrong_mass": {name: float(t[name][2].sum()) for name in ("error", "ok")},
                        "units": per_unit}
     return result
@@ -128,7 +134,7 @@ def decomposition(r: dict) -> dict:
     for name in ("error", "ok"):
         n = max(r["n"][name], 1)
         wrong = r["total_wrong_mass"][name] / n
-        total = r["mean_logit"][name] - r["head_bias"]
+        total = r["mean_displayed"][name]
         out[name] = {"right": total - wrong, "wrong": wrong, "total": total}
     return out
 
