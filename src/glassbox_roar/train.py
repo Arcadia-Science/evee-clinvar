@@ -64,6 +64,11 @@ def batch_inputs(data: Dataset, rows: np.ndarray, normalizer: Normalizer, select
         if intercept(config) == "input":
             x = np.concatenate([x, np.ones((len(x), 1), np.float32)], axis=1)
         return x
+    if hasattr(selector, "fill"):  # donor-fill control (donor.py)
+        x = selector.fill(raw, rows, mask, normalizer)
+        if intercept(config) == "input":
+            x = np.concatenate([x, np.ones((len(x), 1), np.float32)], axis=1)
+        return x
     return model_inputs(raw, normalizer, mask, config)
 
 

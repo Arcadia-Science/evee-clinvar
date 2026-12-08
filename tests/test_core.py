@@ -63,3 +63,14 @@ def test_swap_values_keeps_selection_and_per_unit_values():
         assert np.array_equal(out[~sel, u], raw[~sel, u])
         assert sorted(out[sel, u]) == sorted(raw[sel, u])
         assert sorted(zip(out[sel, u], out[sel, u + N_UNITS])) == sorted(zip(raw[sel, u], raw[sel, u + N_UNITS]))
+
+
+def test_donor_fill_keeps_selected_and_copies_donor():
+    import numpy as np
+    from glassbox_roar.donor import donor_fill
+    rng = np.random.default_rng(0)
+    own, donor = rng.normal(size=(5, 8)), rng.normal(size=(5, 8))
+    mask = rng.random((5, 4)) < 0.5
+    out = donor_fill(own, mask, donor)
+    keep = np.concatenate([mask, mask], 1)
+    assert np.allclose(out[keep], own[keep]) and np.allclose(out[~keep], donor[~keep])

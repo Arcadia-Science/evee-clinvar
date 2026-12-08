@@ -10,6 +10,7 @@
 #   DATA      data root; sets GLASSBOX_ROAR_DATA       (default ../.. i.e. the sibling-repo layout, see configs/default.yaml)
 #   RUNS      directory holding main/ and vocabulary/  (default runs)
 #   ZENODO    Zenodo record id for `download`
+#   FROM_EVEE=1  rebuild the EVEE feature matrix from the EVEE release (~35 GB) instead of data_evee_features.tar.zst
 #   FORCE=1   recompute summaries that already exist
 #   GPU_JOBS  parallel GPU training jobs for `train`   (default 5)
 #
@@ -35,26 +36,43 @@ fresh() { [ -n "${FORCE:-}" ] || [ ! -e "$1" ]; }   # true when the target shoul
 
 if [ "$STAGE" = download ]; then
   : "${ZENODO:?set ZENODO=<record id>}"
-  mkdir -p "$RUNS" "$GLASSBOX_ROAR_DATA"
-  log "listing record $ZENODO"
-  curl -sSL "https://zenodo.org/api/records/$ZENODO" |
-    "$PY" -c 'import json,sys; [print(f["key"], f["links"]["self"]) for f in json.load(sys.stdin)["files"]]' |
-    while read -r name url; do
-      log "fetching $name"; curl -L --retry 5 -o "$name" "$url"
-      case "$name" in
-        runs*.tar*) tar -xf "$name" -C "$RUNS" ;;
-        data*.tar*) tar -xf "$name" -C "$GLASSBOX_ROAR_DATA" ;;
-      esac
-    done
-  log "download done"; exit 0
+  EVEE_ZENODO=19701997                       # EVEE release, doi:10.5281/zenodo.19701997 (the five clean_shard_*.parquet)
+  DL=${DOWNLOADS:-downloads}; EVEE_SHARDS=${EVEE_SHARDS:-$DL/evee}
+  mkdir -p "$RUNS" "$GLASSBOX_ROAR_DATA" "$DL" "$EVEE_SHARDS"
+  fetch() {  # fetch <record id> <dest dir>: every file of a record, md5-checked, skipping files already present and intact
+    curl -sSL "https://zenodo.org/api/records/$1" |
+      "$PY" -c 'import json,sys; [print(f["key"], f["checksum"].split(":")[1], f["links"]["self"]) for f in json.load(sys.stdin)["files"]]' |
+      while read -r name md5 url; do
+        case "$name" in data_evee_features*) [ -n "${FROM_EVEE:-}" ] && { log "skip $name (FROM_EVEE)"; continue; } ;; esac
+        if [ -e "$2/$name" ] && [ "$(md5sum < "$2/$name" | cut -d" " -f1)" = "$md5" ]; then log "have $name"; continue; fi
+        log "fetching $name"; curl -L --retry 5 -o "$2/$name" "$url"
+        [ "$(md5sum < "$2/$name" | cut -d" " -f1)" = "$md5" ] || { log "md5 mismatch: $name"; exit 1; }
+      done
+  }
+  log "record $ZENODO -> $DL"; fetch "$ZENODO" "$DL"
+  for f in "$DL"/runs*.tar*; do log "unpack $f"; tar -xf "$f" -C "$RUNS"; done
+  for f in "$DL"/data*.tar*; do
+    case "$f" in */data_evee_features*) [ -n "${FROM_EVEE:-}" ] && continue ;; esac
+    log "unpack $f"; tar -xf "$f" -C "$GLASSBOX_ROAR_DATA"
+  done
+  if [ -e "$GLASSBOX_ROAR_DATA/evee-features-184-ref/outputs/prepared/regional_site_ref_deltas.npy" ] && [ -z "${FROM_EVEE:-}" ]; then
+    log "download done (EVEE feature matrix from data_evee_features.tar.zst; FROM_EVEE=1 rebuilds it from the EVEE release)"; exit 0
+  fi
+  log "EVEE record $EVEE_ZENODO -> $EVEE_SHARDS (~35 GB; set EVEE_SHARDS to reuse a copy)"; fetch "$EVEE_ZENODO" "$EVEE_SHARDS"
+  log "building EVEE feature arrays"
+  "$PY" scripts/prepare_from_evee.py --shards "$EVEE_SHARDS" --data "$GLASSBOX_ROAR_DATA"
+  log "download done; $EVEE_SHARDS can be deleted"; exit 0
 fi
 
 if [ "$STAGE" = train ]; then
   log "glass box pipeline: folds $FOLDS"
   "$PY" -m glassbox_roar.cli pipeline --config $CFG --out "$RUN" --folds $FOLDS --gpu-jobs "${GPU_JOBS:-5}"
+  # every student the summaries and LightGBM figures read: `full`, the value arms and the `maskonly_*` leakage controls
+  LGBM_ARMS=$("$PY" -c 'from glassbox_roar.lgbm_students import ARMS, MASK_ONLY_ARMS
+print(" ".join(["full"] + [a for v in ARMS.values() for a in v] + MASK_ONLY_ARMS))')
   for f in $FOLDS; do
     log "LightGBM students fold $f"
-    "$PY" -m glassbox_roar.lgbm_students train --config $CFG --out "$RUN" --fold $f --save-models
+    "$PY" -m glassbox_roar.lgbm_students train --config $CFG --out "$RUN" --fold $f --save-models --arms $LGBM_ARMS
     "$PY" -m glassbox_roar.lgbm_students valueswap --config $CFG --out "$RUN" --fold $f
   done
   for s in $SETS; do for f in $FOLDS; do
