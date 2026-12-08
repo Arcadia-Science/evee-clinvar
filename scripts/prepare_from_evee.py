@@ -5,10 +5,15 @@
 
 Rows follow $DATA/consequence/outputs/regional_delta_oof/prepared/cohort.parquet (shipped in our Zenodo record).
 Column specs are configs/evee_columns/*.json:
-    delta_X = var_X - ref_X, site_X = 0_var_X - 0_ref_X, ref_X = ref_X, site_ref_X = 0_ref_X  (float32)
-Writes (x650 only with --x650; the figure stage does not read it)
-    $DATA/evee-features-650/outputs/prepared/x650.npy
-    $DATA/evee-features-184-ref/outputs/prepared/regional_site_ref_deltas.npy
+    delta_X = var_X - ref_X, site_X = 0_var_X - 0_ref_X, ref_X = ref_X, site_ref_X = 0_ref_X, eff_X = eff_X  (float32)
+Writes
+    $DATA/evee-features-184-ref/outputs/prepared/regional_site_ref_deltas.npy   always
+    $DATA/evee-features-650/outputs/prepared/x650.npy                           with --x650 (11 GB)
+    $DATA/evee-features-650/outputs/prepared/eff.npy                            with --eff (0.4 GB)
+x650 and eff are not in the Zenodo bundle and the figure stage does not read them; they are needed only to
+retrain the vocabulary runs (configs/vocabulary/*.yaml; eff for con672, conunsup661 and sub656). eff holds 22
+EVEE heads that approximate substitution and constraint scores (BLOSUM62, Grantham, CADD, REVEL, AlphaMissense,
+...); they are EVEE probe outputs, not the original tools' scores (those are the gt_* columns, never read here).
 """
 import argparse
 import json
@@ -21,6 +26,7 @@ import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUTS = {"x650": "evee-features-650/outputs/prepared/x650.npy",
+           "eff": "evee-features-650/outputs/prepared/eff.npy",
            "regional_site_ref_deltas": "evee-features-184-ref/outputs/prepared/regional_site_ref_deltas.npy"}
 COHORT = "consequence/outputs/regional_delta_oof/prepared/cohort.parquet"
 
@@ -28,7 +34,7 @@ COHORT = "consequence/outputs/regional_delta_oof/prepared/cohort.parquet"
 def recipe(name: str) -> tuple[str, str | None]:
     """(minuend, subtrahend) source columns for one output column."""
     for prefix, var, ref in (("site_ref_", None, "0_ref_"), ("site_", "0_var_", "0_ref_"),
-                             ("delta_", "var_", "ref_"), ("ref_", None, "ref_")):
+                             ("delta_", "var_", "ref_"), ("ref_", None, "ref_"), ("eff_", None, "eff_")):
         if name.startswith(prefix):
             base = name.removeprefix(prefix)
             return (ref + base, None) if var is None else (var + base, ref + base)
@@ -41,13 +47,15 @@ def main() -> None:
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--x650", action="store_true",
                     help="also build x650.npy (11 GB; only needed to retrain the vocabulary runs)")
+    ap.add_argument("--eff", action="store_true",
+                    help="also build eff.npy (0.4 GB; only needed to retrain the con672/conunsup661/sub656 vocabulary runs)")
     ap.add_argument("--check", type=Path, help="data root holding reference copies to compare against")
     args = ap.parse_args()
     ids = pd.Index(pq.read_table(args.data / COHORT, columns=["variant_id"])["variant_id"].to_pandas())
     if not ids.is_unique:
         raise ValueError("duplicate variant_id in cohort")
     n = len(ids)
-    outputs = {k: v for k, v in OUTPUTS.items() if args.x650 or k != "x650"}
+    outputs = {k: v for k, v in OUTPUTS.items() if k not in ("x650", "eff") or getattr(args, k)}
     specs = {k: [recipe(c) for c in json.loads((ROOT / f"configs/evee_columns/{k}.json").read_text())] for k in outputs}
     needed = sorted({c for s in specs.values() for pair in s for c in pair if c})
     arrays, temps = {}, {}

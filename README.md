@@ -105,6 +105,14 @@ Data files beyond the three in the table above: `feature_names.json` (head names
 protein family), keyed `feature_names` and `head_info` in `configs/default.yaml`; the vocabulary runs need
 `x650.npy` and `eff.npy` from `configs/vocabulary/*.yaml`.
 
+> **Warning:** `x650.npy` (11 GB) and `eff.npy` (0.4 GB) are not in the Zenodo bundle. The figure stage does not
+> need them, because the bundle ships the trained vocabulary models and their predictions, but retraining the
+> vocabulary runs (`reproduce.sh train`) does, and stops early if they are missing. Build both from the EVEE release
+> (doi:10.5281/zenodo.19701997, about 35 GB of shards):
+> `scripts/prepare_from_evee.py --shards <dir> --data $DATA --x650 --eff`. `eff.npy` holds 22 EVEE heads that
+> approximate substitution and constraint scores (BLOSUM62, Grantham, CADD, REVEL, AlphaMissense and others); they
+> are EVEE probe outputs, not the original tools' scores.
+
 Outputs: `$RUNS/main/summary/*.json` (the ROAR table, LightGBM students, conservative tests, gap recovered,
 attribution agreement, missed and misleading features, reference vs delta, occlusion) and figures in
 `$RUNS/main/figures_pub/`: the keep-and-retrain figures (display count, fixed budget, with and without random,

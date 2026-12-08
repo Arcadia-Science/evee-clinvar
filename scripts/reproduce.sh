@@ -67,6 +67,15 @@ if [ "$STAGE" = download ]; then
 fi
 
 if [ "$STAGE" = train ]; then
+  # The vocabulary runs read two matrices that are NOT in the Zenodo bundle. Check now, before ~100 GPU-hours.
+  for f in evee-features-650/outputs/prepared/x650.npy evee-features-650/outputs/prepared/eff.npy; do
+    if [ ! -e "$GLASSBOX_ROAR_DATA/$f" ]; then
+      log "WARNING: $GLASSBOX_ROAR_DATA/$f is missing; the vocabulary runs need it and the Zenodo bundle does not ship it."
+      log "Build it from the EVEE release (doi:10.5281/zenodo.19701997, ~35 GB of shards), then rerun:"
+      log "  $PY scripts/prepare_from_evee.py --shards <dir with clean_shard_*.parquet> --data $GLASSBOX_ROAR_DATA --x650 --eff"
+      exit 1
+    fi
+  done
   log "glass box pipeline: folds $FOLDS"
   "$PY" -m glassbox_roar.cli pipeline --config $CFG --out "$RUN" --folds $FOLDS --gpu-jobs "${GPU_JOBS:-5}"
   # every student the summaries and LightGBM figures read: `full`, the value arms and the `maskonly_*` leakage controls
