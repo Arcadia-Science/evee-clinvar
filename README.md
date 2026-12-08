@@ -1,9 +1,9 @@
 # evee-clinvar
 
-Code for the pub *Improving the faithfulness of EVEE feature interpretations for ClinVar pathogenicity
-prediction* (https://thestacks.org/publications/follow-up-evee-clinvar): a minimal, self-contained
-reproduction of its keep-and-retrain (ROAR) results and figures. The Python package and command-line tool are
-named `glassbox-roar`.
+Code for the pub *What EVEE’s top disruption features leave out: auditing explanations for pathogenicity
+predictions across 2.5 million ClinVar missense variants*
+(https://thestacks.org/publications/follow-up-evee-clinvar): a minimal, self-contained reproduction of its
+keep-and-retrain (ROAR) results and figures. The Python package and command-line tool are named `glassbox-roar`.
 
 - **Glass box**: a bias-free residual MLP (768 wide, 1 input projection + 4 normalized residual
   blocks, PReLU, detached layer norm, dropout 0.2), formerly "V209". Its logit equals
