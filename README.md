@@ -80,7 +80,9 @@ done; uv run glassbox-roar evaluate --config configs/distance.yaml --out runs/di
 ```
 Pooled over the five folds (2,463,049 held-out missense variants), distance raised R² from 0.590 to 0.605 for the
 display student and from 0.596 to 0.610 for the missense-selected student (AUROC +0.002 for both); missense stayed
-ahead of the display in every fold. Reference outputs are in Zenodo's `reference_summary/distance/`.
+ahead of the display in every fold. On fold 1, all six students (`full`, `treeshap_matched`, `glassbox_matched`,
+`clinvar_matched`, `missense_matched`, `evee`; train each with `--arm`) improved (R² +0.007 to +0.017, AUROC
++0.001 to +0.003) and kept the same ranking. Reference outputs are in Zenodo's `reference_summary/distance/`.
 
 ## Reproducing the pub's figures
 
