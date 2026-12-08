@@ -125,3 +125,24 @@ def test_resolved_config_follows_data_root_override(tmp_path, monkeypatch):
     path.write_text(yaml.safe_dump(written))
     assert load_config(path)["data"]["features"] == str(new_root / "b/x.npy")
     assert load_config(path, data_root=old_root)["data"]["features"] == str(old_root / "b/x.npy")
+
+
+def test_distance_inputs_follow_the_regional_mask():
+    """Each regional head's 7 distance inputs are kept only when the head is selected; site heads have none."""
+    import pytest
+    from glassbox_roar.normalize import Normalizer
+    from glassbox_roar.train import distance_inputs, model_inputs
+    rng = np.random.default_rng(0)
+    n, n_units, n_regional = 5, 6, 3
+    distance = rng.integers(-1, 2, (n, n_regional * 7)).astype(np.int8)
+    mask = np.zeros((n, n_units), bool); mask[:, 1] = True; mask[:, 4] = True  # regional head 1, site head 4
+    d = distance_inputs(distance, mask, n_regional).reshape(n, n_regional, 7)
+    assert np.all(d[:, [0, 2]] == 0) and np.array_equal(d[:, 1], distance.reshape(n, n_regional, 7)[:, 1])
+    assert np.array_equal(distance_inputs(distance, None, n_regional), distance.astype(np.float32))
+    config = {"data": {"n_units": n_units, "n_regional": n_regional, "distance": "d.npy"},
+              "model": {"intercept": "head"}}
+    norm = Normalizer(np.zeros(2 * n_units, np.float32), np.ones(2 * n_units, np.float32), np.zeros(2 * n_units, np.float32))
+    raw = rng.normal(size=(n, 2 * n_units)).astype(np.float32)
+    assert model_inputs(raw, norm, mask, config, distance).shape == (n, 2 * n_units + n_regional * 7)
+    with pytest.raises(ValueError):
+        model_inputs(raw, norm, mask, config)  # distance configured but not passed

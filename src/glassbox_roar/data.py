@@ -31,11 +31,15 @@ class FeatureView:
         return block
 
 
+DISTANCE_PER_HEAD = 7  # one-hot |distance| bin (0, 1-10, 11-100, 101-1k, 1k-10k, >10k bp) + sign
+
+
 @dataclass
 class Dataset:
     cohort: pd.DataFrame
     features: FeatureView  # (n_rows, n_units [+ n_units refs] [+ extra columns]) float32
     target: np.ndarray    # EVEE pathogenicity probability per row
+    distance: np.ndarray | None = None  # (n_rows, n_regional * DISTANCE_PER_HEAD) int8, when data.distance is set
 
     @property
     def missense(self) -> np.ndarray:
@@ -54,7 +58,13 @@ def load_dataset(config: dict) -> Dataset:
         raise ValueError("Cohort, features and target have different row counts")
     features = FeatureView(units, paths["n_units"], paths.get("reference", True), extra,
                            paths.get("extra_columns", []))
-    return Dataset(cohort, features, target)
+    distance = None
+    if paths.get("distance"):
+        distance = np.load(paths["distance"], mmap_mode="r")
+        if distance.shape != (len(cohort), paths["n_regional"] * DISTANCE_PER_HEAD):
+            raise ValueError(f"distance matrix shape {distance.shape} does not match "
+                             f"({len(cohort)}, {paths['n_regional']} regional heads x {DISTANCE_PER_HEAD})")
+    return Dataset(cohort, features, target, distance)
 
 
 def training_rows(data: Dataset, fold: int, validation_buckets: int) -> tuple[np.ndarray, np.ndarray]:
