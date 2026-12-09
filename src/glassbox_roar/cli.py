@@ -70,13 +70,28 @@ def cmd_prepare(args, config, data) -> None:
     normalizer_for(data, args.fold, config, args.out)
 
 
+def mask_dir(args) -> Path:
+    """Fold directory holding the selection masks: this run's, or --masks-from's (e.g. the main run)."""
+    return fold_dir(getattr(args, "masks_from", None) or args.out, args.fold)
+
+
+def reuse_normalizer(args) -> None:
+    """With --masks-from, copy that run's fold normalizer instead of refitting (same data, same result)."""
+    source = getattr(args, "masks_from", None)
+    target = fold_dir(args.out, args.fold) / "normalizer.npz"
+    if source and not target.exists() and (fold_dir(source, args.fold) / "normalizer.npz").exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((fold_dir(source, args.fold) / "normalizer.npz").read_bytes())
+
+
 def cmd_train(args, config, data) -> None:
     from .train import evee_task, train
 
+    reuse_normalizer(args)
     normalizer = normalizer_for(data, args.fold, config, args.out)
     task = evee_task(data, args.fold, config)
     task.seed += config["train"]["replicate_seed_stride"] * (args.replicate - 1)
-    record = train(data, normalizer, Selector(args.arm, config, fold_dir(args.out, args.fold)), args.fold, config,
+    record = train(data, normalizer, Selector(args.arm, config, mask_dir(args)), args.fold, config,
                    arm_dir(args.out, args.fold, args.arm, args.replicate), device(), args.max_epochs, task)
     print(json.dumps({k: v for k, v in record.items() if k != "history"}, indent=2))
 
@@ -124,6 +139,7 @@ def cmd_evaluate(args, config, data) -> None:
     from .train import predict_logits
 
     directory = fold_dir(args.out, args.fold)
+    reuse_normalizer(args)
     normalizer = Normalizer.load(directory / "normalizer.npz")
     rows = test_rows(data, args.fold)
     preds = {}
@@ -134,7 +150,7 @@ def cmd_evaluate(args, config, data) -> None:
             if not path.exists():
                 if not (weights / "complete.json").exists():
                     continue
-                selector = Selector(arm, config, directory)
+                selector = Selector(arm, config, mask_dir(args))
                 model = load_model(config, weights / "calibrated.pt", selector.mask_only)
                 logits = predict_logits(model, data, rows, normalizer, selector, config, device())
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -245,6 +261,9 @@ def main(argv: list[str] | None = None) -> None:
             p.add_argument("--folds", type=int, nargs="+", choices=range(1, 6))
         else:
             p.add_argument("--fold", type=int, choices=range(1, 6), required=True)
+        if name in ("train", "evaluate"):
+            p.add_argument("--masks-from", type=Path,
+                           help="run directory whose fold_XX/masks (and normalizer) to use, e.g. runs/main")
         if name == "train":
             p.add_argument("--arm", choices=ARMS, required=True)
             p.add_argument("--replicate", type=int, default=1, help="training-seed replicate (1 = primary)")

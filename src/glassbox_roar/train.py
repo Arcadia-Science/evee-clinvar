@@ -47,9 +47,23 @@ def fit_temperature(logits: np.ndarray, target: np.ndarray) -> float:
     return float(np.exp(fitted.x))
 
 
-def model_inputs(raw: np.ndarray, normalizer: Normalizer, mask: np.ndarray | None, config: dict) -> np.ndarray:
-    """Centred inputs with unselected units at the baseline (0), plus the optional constant input."""
+def distance_inputs(distance: np.ndarray, mask: np.ndarray | None, n_regional: int) -> np.ndarray:
+    """Binned peak distances of the regional heads, zeroed for unselected heads so they stay at the baseline."""
+    d = np.asarray(distance, np.float32).reshape(len(distance), n_regional, -1)
+    if mask is not None:
+        d = d * mask[:, :n_regional, None]
+    return d.reshape(len(d), -1)
+
+
+def model_inputs(raw: np.ndarray, normalizer: Normalizer, mask: np.ndarray | None, config: dict,
+                 distance: np.ndarray | None = None) -> np.ndarray:
+    """Centred inputs with unselected units at the baseline (0), then (with data.distance) each selected
+    regional head's binned distance, plus the optional constant input."""
     x = keep_selected(normalizer(raw), mask)
+    if config["data"].get("distance"):
+        if distance is None:
+            raise ValueError("config sets data.distance but no distance rows were passed to model_inputs")
+        x = np.concatenate([x, distance_inputs(distance, mask, config["data"]["n_regional"])], axis=1)
     if intercept(config) == "input":
         x = np.concatenate([x, np.ones((len(x), 1), np.float32)], axis=1)
     return x
@@ -59,6 +73,8 @@ def batch_inputs(data: Dataset, rows: np.ndarray, normalizer: Normalizer, select
                  config: dict) -> np.ndarray:
     raw = np.asarray(data.features[rows], dtype=np.float32)
     mask = selector(rows, raw)
+    if data.distance is not None and (selector.mask_only or hasattr(selector, "fill")):
+        raise NotImplementedError("distance inputs are supported for value students only (not mask-only or donor-fill)")
     if selector.mask_only:
         x = mask.astype(np.float32)
         if intercept(config) == "input":
@@ -69,7 +85,8 @@ def batch_inputs(data: Dataset, rows: np.ndarray, normalizer: Normalizer, select
         if intercept(config) == "input":
             x = np.concatenate([x, np.ones((len(x), 1), np.float32)], axis=1)
         return x
-    return model_inputs(raw, normalizer, mask, config)
+    distance = None if data.distance is None else np.asarray(data.distance[rows])
+    return model_inputs(raw, normalizer, mask, config, distance)
 
 
 def predict_logits(model: torch.nn.Module, data: Dataset, rows: np.ndarray, normalizer: Normalizer,

@@ -67,6 +67,24 @@ GPU training is not bit-for-bit deterministic (`torch.use_deterministic_algorith
 fold 1 with a second seed moved R² by up to 0.002 and AUROC by less than 0.001, so expect agreement to within
 about ±0.005 R² and ±0.002 AUROC.
 
+## Distance extension
+`configs/distance.yaml` adds, for each selected regional head, its binned peak distance from the variant: a
+one-hot |distance| bin (0, 1–10, 11–100, 101–1,000, 1,000–10,000, >10,000 bp) and the sign, 7 inputs per head,
+zero for unselected heads so the baseline is unchanged. The matrix is `data_distance.tar.zst` on Zenodo, or
+`scripts/prepare_from_evee.py --distance` from the EVEE release. Students reuse the main run's masks and
+normalizer:
+```
+for fold in 1 2 3 4 5; do for arm in full treeshap_matched glassbox_matched clinvar_matched missense_matched evee; do
+  uv run glassbox-roar train --config configs/distance.yaml --out runs/distance --masks-from runs/main --fold $fold --arm $arm
+done; uv run glassbox-roar evaluate --config configs/distance.yaml --out runs/distance --masks-from runs/main --fold $fold; done
+```
+Pooled over the five folds (2,463,049 held-out missense variants), distance raised R² from 0.590 to 0.605 for the
+display student and from 0.596 to 0.610 for the missense-selected student (AUROC +0.002 for both); missense stayed
+ahead of the display in every fold. Across all six students (`full`, `treeshap_matched`, `glassbox_matched`,
+`clinvar_matched`, `missense_matched`, `evee`; train each with `--arm`), distance raised pooled R² by 0.008 (full)
+to 0.015 (display) and AUROC by up to 0.002 (unchanged for `full`), and the ranking of the six was the same with
+and without distance in every fold. Reference outputs are in Zenodo's `reference_summary/distance/`.
+
 ## Reproducing the pub's figures
 
 `scripts/reproduce.sh` rebuilds every summary table and figure. It has three stages:
@@ -104,6 +122,14 @@ The figure stage expects, under `$RUNS`:
 Data files beyond the three in the table above: `feature_names.json` (head names) and `heads.json` (head →
 protein family), keyed `feature_names` and `head_info` in `configs/default.yaml`; the vocabulary runs need
 `x650.npy` and `eff.npy` from `configs/vocabulary/*.yaml`.
+
+> **Warning:** `x650.npy` (11 GB) and `eff.npy` (0.4 GB) are not in the Zenodo bundle. The figure stage does not
+> need them, because the bundle ships the trained vocabulary models and their predictions, but retraining the
+> vocabulary runs (`reproduce.sh train`) does, and stops early if they are missing. Build both from the EVEE release
+> (doi:10.5281/zenodo.19701997, about 35 GB of shards):
+> `scripts/prepare_from_evee.py --shards <dir> --data $DATA --x650 --eff`. `eff.npy` holds 22 EVEE heads that
+> approximate substitution and constraint scores (BLOSUM62, Grantham, CADD, REVEL, AlphaMissense and others); they
+> are EVEE probe outputs, not the original tools' scores.
 
 Outputs: `$RUNS/main/summary/*.json` (the ROAR table, LightGBM students, conservative tests, gap recovered,
 attribution agreement, missed and misleading features, reference vs delta, occlusion) and figures in

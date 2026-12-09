@@ -98,11 +98,15 @@ def intercept(config: dict) -> str:
 
 def input_dim(config: dict, mask_only: bool = False) -> int:
     """Model input width: delta (and reference, unless data.reference is false) per unit plus any extra
-    columns, or one indicator per unit for mask-only students; plus the constant input when
+    columns and, with data.distance, 7 distance inputs per regional head, or one indicator per unit for mask-only students; plus the constant input when
     intercept == 'input'."""
+    from .data import DISTANCE_PER_HEAD
+
     data = config["data"]
     n_units = data["n_units"]
     width = n_units * (2 if data.get("reference", True) else 1) + len(data.get("extra_columns", []))
+    if data.get("distance"):
+        width += data["n_regional"] * DISTANCE_PER_HEAD
     return (n_units if mask_only else width) + int(intercept(config) == "input")
 
 

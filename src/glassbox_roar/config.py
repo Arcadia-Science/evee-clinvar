@@ -8,7 +8,7 @@ from typing import Any
 import yaml
 
 DATA_ENV = "GLASSBOX_ROAR_DATA"
-DATA_KEYS = ("cohort", "features", "target", "extra_features")
+DATA_KEYS = ("cohort", "features", "target", "extra_features", "distance")
 
 
 def load_config(path: str | Path, data_root: str | Path | None = None) -> dict[str, Any]:
