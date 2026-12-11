@@ -3,6 +3,45 @@
 Code for the pub [*Auditing EVEE’s explanations of pathogenicity predictions for missense variants*](https://thestacks.org/publications/follow-up-evee-clinvar): a minimal, self-contained reproduction of its
 keep-and-retrain (ROAR) results and figures. The Python package and command-line tool are named `glassbox-roar`.
 
+## Abstract
+
+The Evo Variant Effect Explorer (EVEE) uses Evo 2 7B embeddings to predict the pathogenicity of genetic variants
+within the ClinVar database. The EVEE model matches state-of-the-art performance on variant effect prediction while
+also providing a “disruption profile” of interpretable biological features associated with each variant and its
+reference. In other words, not only can EVEE accurately predict which variants are pathogenic, it can offer potential
+biological mechanisms for why the variant may be pathogenic.
+
+Beyond EVEE’s application to the ClinVar dataset, the framework is a methodological advance for interpreting opaque
+transformer models used for complex decision tasks, where some measure of explanation of the model’s decision is also
+shared. We aim to evaluate the application of this method to the ClinVar dataset and propose modifications that could
+improve interpretability.
+
+We tested whether EVEE’s disruption profiles directly capture the information in the pathogenicity prediction at
+scale. Specifically, we trained student models to reproduce EVEE pathogenicity probabilities for all ClinVar variants,
+using only the top disruption features as input. We evaluated them on 2.5 million missense variants, along with
+several alternatives in which the top features were chosen to reproduce predictions. This approach allows us to
+directly audit the top disruption features of each variant from EVEE using only the released probability predictions
+and annotation outputs. We only measure whether top features carry the information behind EVEE's score, not whether
+they name the correct biological mechanism.
+
+We found that student models trained only on the top disruption-profile features for each variant were worse at
+reproducing EVEE predictions than some other approaches in which top features were derived from attribution to a
+surrogate prediction. They were also slightly but significantly worse than a student model trained on top features
+selected by a missense consequence classifier that had never seen any pathogenicity labels. However, increasing the
+length of the top feature list allowed the disruption-feature model to catch up to the missense-feature model, and
+decrease the gap to the attribution-feature models.
+
+Interpretations of why a variant could be pathogenic or not could be valuable for considering variants of uncertain
+significance. While the annotation models that produce the disruption profiles are a useful method for characterizing
+Evo 2 embeddings, they do not directly explain the pathogenicity prediction. We show that top features for each
+variant derived directly from the prediction of a surrogate model reproduce EVEE’s covariance probe pathogenicity
+predictions better than top disruption features. These attributions are exact for the surrogate models we trained, not
+for EVEE's covariance probe, so they identify features that can reconstruct EVEE's score rather than features EVEE
+necessarily uses. Different surrogates also chose largely different features that performed about equally well, so no
+single feature list should be read as established biology.
+
+## Implementation
+
 - **Glass box**: a bias-free residual MLP (768 wide, 1 input projection + 4 normalized residual
   blocks, PReLU, detached layer norm, dropout 0.2), formerly "V209". Its logit equals
   `sum(grad * x)` exactly.
