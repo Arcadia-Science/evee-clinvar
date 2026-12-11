@@ -3,6 +3,8 @@
     PYTHONPATH=src .venv/bin/python scripts/conservative_tests.py runs/main/summary/conservative_tests.json
     PYTHONPATH=src .venv/bin/python scripts/conservative_tests.py runs/main/summary/conservative_tests_lgbm.json \
         --summary runs/main/summary/lgbm_figure_summary.json --preds lgbm_students
+    PYTHONPATH=src .venv/bin/python scripts/conservative_tests.py runs/main/summary/seed2_tests.json \
+        --seed2 runs/selector_seed2_masks
 
 Reads the summary JSON and the fold predictions under --run (default runs/main). Writes the JSON and prints a markdown table.
 Tests, per selector vs EVEE's displayed heads (and vs |delta| at the fixed budget):
@@ -10,6 +12,8 @@ Tests, per selector vs EVEE's displayed heads (and vs |delta| at the fixed budge
   B. fold-level paired t-test over the 5 gene-disjoint folds, and the sign count (Wilcoxon n=5 min p = .0625)
   C. (R² only) gene-cluster-robust t-test on per-row squared-error difference (MSE_sel - MSE_ref), clusters = gene groups
 Holm correction is applied per test across the non-random selectors within each budget.
+--seed2 RUN (from scripts/selector_seed2.sh) instead runs only test B for the students trained on the replicate-2
+selector's glass-box masks vs the primary run's reference at each budget (2 budgets x 2 metrics, Holm across the 4).
 """
 import json, sys, numpy as np, yaml
 from pathlib import Path
@@ -24,9 +28,35 @@ parser.add_argument("out")
 parser.add_argument("--run", type=Path, default=Path("runs/main"), help="run directory holding fold_XX/<preds>/")
 parser.add_argument("--summary", default="runs/main/summary/summary.json")
 parser.add_argument("--preds", default="predictions", help="prediction folder per fold; lgbm_students for LightGBM")
+parser.add_argument("--seed2", type=Path, help="selector-seed run (scripts/selector_seed2.sh) to test instead")
 args = parser.parse_args()
 PRED = args.run
 summary = json.load(open(args.summary))
+
+def holm(ps):
+    ps = np.asarray(ps); o = np.argsort(ps); adj = np.empty_like(ps); m = len(ps); run = 0
+    for r, i in enumerate(o): run = max(run, (m - r) * ps[i]); adj[i] = min(run, 1)
+    return adj
+
+if args.seed2:
+    per_fold = summary["per_fold"]
+    results = []
+    for arm in ("glassbox_matched", "glassbox_fixed"):
+        ref = reference(arm)
+        seed2 = {f: json.load(open(args.seed2 / f"fold_{f:02d}" / "metrics.json"))["arms"][arm] for f in summary["folds"]}
+        for metric in ("r2", "auroc"):
+            fd = np.array([seed2[f][metric] - per_fold[str(f)][ref][metric] for f in summary["folds"]])
+            results.append(dict(arm=arm, ref=ref, metric=metric, fold_diffs=fd.tolist(), fold_mean=fd.mean(),
+                                signs=f"{(np.sign(fd)==np.sign(fd.mean())).sum()}/{len(fd)}",
+                                p_fold_t=stats.ttest_1samp(fd, 0).pvalue))
+    for r, a in zip(results, holm([r["p_fold_t"] for r in results])): r["p_fold_t_holm"] = a
+    json.dump(results, open(args.out, "w"), indent=1, default=float)
+    print("| arm | ref | metric | fold mean | folds (sign) | p fold-t | p fold-t Holm |")
+    for r in results:
+        print(f"| {r['arm']} | {r['ref']} | {r['metric']} | {r['fold_mean']:+.4f} | {r['signs']} | "
+              f"{r['p_fold_t']:.2g} | {r['p_fold_t_holm']:.2g} |")
+    sys.exit()
+
 from glassbox_roar.config import load_config
 config = load_config("configs/default.yaml")
 folds = summary["folds"]
@@ -81,10 +111,6 @@ for arm in ARMS:
         results.append(res); print(arm, metric, "done", flush=True)
 
 # Holm correction within the display budget (10 comparisons: 5 selectors x 2 metrics, random excluded) per test
-def holm(ps):
-    ps = np.asarray(ps); o = np.argsort(ps); adj = np.empty_like(ps); m = len(ps); run = 0
-    for r, i in enumerate(o): run = max(run, (m - r) * ps[i]); adj[i] = min(run, 1)
-    return adj
 for budget in ("matched", "fixed"):
     sub = [r for r in results if r["arm"].endswith(budget) and not r["arm"].startswith("random")]
     for key in ("p_pct", "p_fold_t", "p_cluster_t"):
