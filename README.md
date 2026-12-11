@@ -1,7 +1,11 @@
 # evee-clinvar
 
 Code for the pub [*Auditing EVEE’s explanations of pathogenicity predictions for missense variants*](https://thestacks.org/publications/follow-up-evee-clinvar): a minimal, self-contained reproduction of its
-keep-and-retrain (ROAR) results and figures. The Python package and command-line tool are named `glassbox-roar`.
+results and figures.
+
+Assessing the relationship between EVEE’s disruption profiles and pathogenicity predictions, we find that, while
+profiles capture relevant information, top features from several attribution-based approaches are better than top
+disruption features for reproducing EVEE predictions.
 
 ## Abstract
 
