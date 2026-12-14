@@ -131,12 +131,12 @@ and without distance in every fold. Reference outputs are in Zenodo's `reference
 `scripts/reproduce.sh` rebuilds every summary table and figure. It has three stages:
 
 ```
-scripts/reproduce.sh download   # ZENODO=<record> fetches data + pretrained runs
+scripts/reproduce.sh download   # fetches data + pretrained runs from Zenodo (record 24961001)
 scripts/reproduce.sh figures    # (default) summaries and figures from the pretrained runs; one fold of GPU work (~15 min)
 scripts/reproduce.sh train      # retrain everything first (5 folds, ~100 GPU-hours), then figures
 ```
 
-The Zenodo bundle holds `data.tar.zst`, `data_evee_features.tar.zst`, `runs.tar.zst` and `reference_summary.tar.zst`,
+The [Zenodo bundle](https://doi.org/10.5281/zenodo.24961001) holds `data.tar.zst`, `data_evee_features.tar.zst`, `runs.tar.zst` and `reference_summary.tar.zst`,
 with SHA-256 checksums in `MANIFEST.sha256`; `download` also checks each file against Zenodo's md5. The
 `reference_summary` archive unpacks to `$RUNS/reference_summary/` and holds the authors' `summary/*.json` and
 `*.md`. The figure stage recomputes `$RUNS/main/summary/` from the pretrained runs, so compare the two
