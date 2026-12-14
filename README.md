@@ -12,21 +12,21 @@ disruption features for reproducing EVEE predictions.
 The Evo Variant Effect Explorer (EVEE) uses Evo 2 7B embeddings to predict the pathogenicity of genetic variants
 within the ClinVar database. The EVEE model matches state-of-the-art performance on variant effect prediction while
 also providing a “disruption profile” of interpretable biological features associated with each variant and its
-reference. In other words, not only can EVEE accurately predict which variants are pathogenic, it can offer potential
-biological mechanisms for why the variant may be pathogenic.
+reference. In other words, not only can EVEE accurately predict which variants are pathogenic, but it can offer
+potential biological mechanisms for why the variant may be pathogenic.
 
 Beyond EVEE’s application to the ClinVar dataset, the framework is a methodological advance for interpreting opaque
 transformer models used for complex decision tasks, where some measure of explanation of the model’s decision is also
 shared. We aim to evaluate the application of this method to the ClinVar dataset and propose modifications that could
 improve interpretability.
 
-We tested whether EVEE’s disruption profiles directly capture the information in the pathogenicity prediction at
-scale. Specifically, we trained student models to reproduce EVEE pathogenicity probabilities for all ClinVar variants,
-using only the top disruption features as input. We evaluated them on 2.5 million missense variants, along with
-several alternatives in which the top features were chosen to reproduce predictions. This approach allows us to
-directly audit the top disruption features of each variant from EVEE using only the released probability predictions
-and annotation outputs. We only measure whether top features carry the information behind EVEE's score, not whether
-they name the correct biological mechanism.
+We tested how much of EVEE's pathogenicity prediction can be recovered from the disruption features it displays. We
+trained student models to reproduce EVEE's pathogenicity probabilities for all ClinVar variants, using only each
+variant's top disruption features as input. We evaluated them on 2.5 million missense variants, along with several
+alternatives in which the top features were chosen to reproduce predictions. This approach allows us to directly audit
+the top disruption features of each variant from EVEE using only the released probability predictions and annotation
+outputs. We only measure whether top features carry the information behind EVEE's score, not whether they name the
+correct biological mechanism.
 
 We found that student models trained only on the top disruption-profile features for each variant were worse at
 reproducing EVEE predictions than some other approaches in which top features were derived from attribution to a
@@ -42,7 +42,9 @@ variant derived directly from the prediction of a surrogate model reproduce EVEE
 predictions better than top disruption features. These attributions are exact for the surrogate models we trained, not
 for EVEE's covariance probe, so they identify features that can reconstruct EVEE's score rather than features EVEE
 necessarily uses. Different surrogates also chose largely different features that performed about equally well, so no
-single feature list should be read as established biology.
+single feature list should be read as optimal.
+
+We wrote this for researchers in interpretability and foundation models for biology.
 
 ## Implementation
 
