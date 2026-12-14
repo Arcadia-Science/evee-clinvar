@@ -9,7 +9,7 @@
 #   PY        python with the package installed       (default .venv/bin/python; `uv sync` installs the locked versions)
 #   DATA      data root; sets GLASSBOX_ROAR_DATA       (default ../.. i.e. the sibling-repo layout, see configs/default.yaml)
 #   RUNS      directory holding main/ and vocabulary/  (default runs)
-#   ZENODO    Zenodo record id for `download`
+#   ZENODO    Zenodo record id for `download`            (default 24961001, doi:10.5281/zenodo.24961001)
 #   FROM_EVEE=1  rebuild the EVEE feature matrix from the EVEE release (~35 GB) instead of data_evee_features.tar.zst
 #   FORCE=1   recompute summaries that already exist
 #   GPU_JOBS  parallel GPU training jobs for `train`   (default 5)
@@ -35,7 +35,7 @@ log() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*"; }
 fresh() { [ -n "${FORCE:-}" ] || [ ! -e "$1" ]; }   # true when the target should be (re)built
 
 if [ "$STAGE" = download ]; then
-  : "${ZENODO:?set ZENODO=<record id>}"
+  ZENODO=${ZENODO:-24961001}                 # this pub's data + pretrained runs, doi:10.5281/zenodo.24961001
   EVEE_ZENODO=19701997                       # EVEE release, doi:10.5281/zenodo.19701997 (the five clean_shard_*.parquet)
   DL=${DOWNLOADS:-downloads}; EVEE_SHARDS=${EVEE_SHARDS:-$DL/evee}
   mkdir -p "$RUNS" "$GLASSBOX_ROAR_DATA" "$DL" "$EVEE_SHARDS"
